@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aiko Workspace — Personal Productivity</title>
+  <meta name="theme-color" content="#1E3A8A" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font Inter -->
@@ -443,7 +446,6 @@
       } catch (e) {}
     }
 
-    // Reliable PDF / Print helper with iframe fallback for sandboxed preview frames
     function triggerPrintPdf(customLabel) {
       try {
         saveState();
@@ -2197,7 +2199,6 @@
       renderApp();
     }
 
-    // Reliable JPG export with canvas/SVG serialization + dataURL fallback
     function downloadHabitJPG() {
       try {
         const container = document.getElementById('habitReportExportCard');
@@ -2768,6 +2769,11 @@
 
     document.addEventListener('DOMContentLoaded', function() {
       renderApp();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(function(err) {
+          console.log('Service Worker gagal terdaftar:', err);
+        });
+      }
     });
   </script>
 </body>
