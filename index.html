@@ -49,7 +49,7 @@
       </svg>
     </button>
     <h1 id="mobileHeaderTitle" class="font-bold text-[#1E3A8A] text-base">Aiko Workspace</h1>
-    <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready</span>
+    <span id="mobileSyncBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready</span>
   </header>
 
   <!-- Mobile Sidebar Overlay -->
@@ -119,7 +119,7 @@
 
     <!-- Footer Status -->
     <div class="p-4 border-t border-blue-800/70 text-[11px] text-blue-200 flex items-center justify-between gap-2">
-      <span class="flex items-center gap-1.5 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> Tersimpan Offline</span>
+      <span id="sidebarSyncStatus" class="flex items-center gap-1.5 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> Tersimpan Offline</span>
       <span id="sidebarDate" class="font-semibold whitespace-nowrap">19-12-2026</span>
     </div>
   </aside>
@@ -134,7 +134,7 @@
         </svg>
         <span id="desktopSidebarToggleText">Sembunyikan Menu</span>
       </button>
-      <span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready • Auto-Save LocalStorage</span>
+      <span id="desktopSyncBadge" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready • Auto-Save LocalStorage</span>
     </div>
 
     <!-- Dynamic App Content -->
@@ -173,14 +173,33 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     // =========================================================================
-    // 1. CONSTANTS, STATE & PERSISTENCE (Offline-First LocalStorage)
+    // 1. CONSTANTS, STATE & PERSISTENCE (LocalStorage + Firebase Cloud Sync)
     // =========================================================================
     const STORAGE_KEY = 'aiko_workspace_v1';
     const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const MONTHS_SHORT = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBVLwasIVEJCow_WekJe-wf4NUCLMHwZLQ",
+      authDomain: "aiko-workspace-b4a08.firebaseapp.com",
+      projectId: "aiko-workspace-b4a08",
+      storageBucket: "aiko-workspace-b4a08.firebasestorage.app",
+      messagingSenderId: "926938432608",
+      appId: "1:926938432608:web:cc9656153bdf2d08106f05",
+      measurementId: "G-6NZ12JFERT"
+    };
+
+    let cloudDb = null;
+    let cloudUid = 'aiko_shared_device_user';
+    let cloudReady = false;
+    let skipNextCloudEcho = false;
 
     function todayISO() {
       const d = new Date();
@@ -295,7 +314,8 @@
             notes: 'Perlu konsisten jaga IPK tiap semester dan mulai riset topik skripsi.',
             steps: '1. Review materi tiap akhir pekan\n2. Konsultasi rutin dengan dosen pembimbing'
           }
-        ]
+        ],
+        updatedAt: Date.now()
       };
     }
 
@@ -310,10 +330,81 @@
       }
     }
 
+    function updateSyncIndicators(labelText) {
+      const mBadge = document.getElementById('mobileSyncBadge');
+      const dBadge = document.getElementById('desktopSyncBadge');
+      const sStatus = document.getElementById('sidebarSyncStatus');
+      const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+      const text = labelText || (cloudReady && online ? 'Cloud Sync Aktif' : (online ? 'Offline Ready • Auto-Save LocalStorage' : 'Offline Lokal'));
+      if (mBadge) mBadge.textContent = cloudReady && online ? 'Cloud Sync' : 'Offline Ready';
+      if (dBadge) dBadge.textContent = text;
+      if (sStatus) {
+        sStatus.innerHTML = `<span class="w-2 h-2 rounded-full ${cloudReady && online ? 'bg-[#FACC15]' : 'bg-emerald-400'} shrink-0"></span> ${cloudReady && online ? 'Cloud Sync Aktif' : 'Tersimpan Offline'}`;
+      }
+    }
+
     function saveState() {
+      state.updatedAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
+
+      if (cloudReady && cloudDb && navigator.onLine) {
+        try {
+          skipNextCloudEcho = true;
+          const docRef = doc(cloudDb, 'aiko_workspaces', cloudUid);
+          setDoc(docRef, { ...state }, { merge: true }).catch(() => {});
+        } catch (e) {}
+      }
+    }
+
+    function initFirebaseSync() {
+      if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) {
+        updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
+        return;
+      }
+      try {
+        const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        cloudDb = db;
+
+        onAuthStateChanged(auth, (user) => {
+          cloudUid = (user && user.uid) ? user.uid : 'aiko_shared_device_user';
+          cloudReady = true;
+          updateSyncIndicators('Cloud Sync Aktif • HP & Tablet');
+
+          const docRef = doc(db, 'aiko_workspaces', cloudUid);
+          onSnapshot(docRef, (snap) => {
+            if (skipNextCloudEcho) {
+              skipNextCloudEcho = false;
+              return;
+            }
+            if (snap.exists()) {
+              const remote = snap.data();
+              if (remote && Number(remote.updatedAt || 0) >= Number(state.updatedAt || 0)) {
+                const keepView = state.currentView;
+                state = { ...getDefaultState(), ...remote, currentView: keepView || remote.currentView || 'daily' };
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {}
+                renderApp();
+              }
+            } else {
+              setDoc(docRef, { ...state, updatedAt: state.updatedAt || Date.now() }, { merge: true }).catch(() => {});
+            }
+          }, () => {
+            updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
+          });
+        });
+
+        signInAnonymously(auth).catch(() => {
+          cloudReady = true;
+          updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
+        });
+      } catch (e) {
+        updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
+      }
     }
 
     let state = loadState();
@@ -339,6 +430,7 @@
       { label: 'Penuh', color: '#1e3a8a' }
     ];
     let inlineStylusState = {};
+    let editHabitHighlightsDraft = [];
 
     let pomo = {
       mode: 'classic',
@@ -876,7 +968,7 @@
     }
 
     // =========================================================================
-    // 6. TO-DO LIST PRIORITY VIEWS
+    // 5. TO-DO LIST PRIORITY VIEWS
     // =========================================================================
     function toggleTaskDone(id) {
       const t = state.tasks.find(x => x.id === id);
@@ -1379,7 +1471,7 @@
     }
 
     // =========================================================================
-    // 7. NOTULENSI (MoM) & SHORTCUT LINK
+    // 6. NOTULENSI (MoM) & SHORTCUT LINK
     // =========================================================================
     function openNewMomForm() {
       editingMomId = null;
@@ -1714,7 +1806,7 @@
     }
 
     // =========================================================================
-    // 8. POMODORO (Belajar, Laporan, Statistik)
+    // 7. POMODORO (Belajar, Laporan, Statistik)
     // =========================================================================
     function setPomoMode(mode) {
       pomo.running = false;
@@ -2192,7 +2284,7 @@
     }
 
     // =========================================================================
-    // 9. HABITS (Checklist Hari Ini, Kelola Habits, Laporan Habit)
+    // 8. HABITS (Checklist Hari Ini, Kelola Habits, Laporan Habit)
     // =========================================================================
     function getTodayHabitDraft(h) {
       const dateStr = todayISO();
@@ -2441,8 +2533,6 @@
       renderApp();
       showToast('Habit dihapus');
     }
-
-    let editHabitHighlightsDraft = [];
 
     function openEditHabitModal(id) {
       const h = state.habits.find(x => x.id === id);
@@ -2953,7 +3043,7 @@
     }
 
     // =========================================================================
-    // 10. DREAM TO EXECUTE
+    // 9. DREAM TO EXECUTE
     // =========================================================================
     function renderStarsDisplay(count) {
       const n = Math.max(0, Math.min(5, Number(count) || 0));
@@ -3186,7 +3276,7 @@
     }
 
     // =========================================================================
-    // 11. MAIN RENDER DISPATCHER & BOOT
+    // 10. MAIN RENDER DISPATCHER, GLOBAL BINDINGS & BOOT
     // =========================================================================
     function renderApp() {
       const sbDate = document.getElementById('sidebarDate');
@@ -3236,16 +3326,124 @@
         case 'dreams': container.innerHTML = renderDreamsView(); break;
         default: container.innerHTML = renderDailyView(); break;
       }
+
+      updateSyncIndicators();
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
-      renderApp();
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(function(err) {
-          console.log('Service Worker gagal terdaftar:', err);
-        });
-      }
+    Object.assign(window, {
+      toggleSidebar,
+      toggleNavGroup,
+      navigate,
+      closeDetailModal,
+      playAlarmSound,
+      triggerPrintPdf,
+      toggleInlineStylus,
+      setInlineStylusTool,
+      clearInlineStylus,
+      convertInlineStylusToText,
+      openApiKeyModal,
+      saveGeminiApiKey,
+      toggleTaskDone,
+      deleteTask,
+      openEditTaskModal,
+      saveEditTask,
+      addTaskCategory,
+      openEditTaskCategoryModal,
+      saveEditTaskCategory,
+      deleteTaskCategory,
+      addNewTask,
+      handleMatrixDragStart,
+      handleMatrixDrop,
+      openEditTimelineDateModal,
+      saveEditTimelineDate,
+      openNewMomForm,
+      editMom,
+      saveMom,
+      deleteMom,
+      viewMom,
+      addShortcutItem,
+      openEditShortcutModal,
+      saveEditShortcutItem,
+      deleteShortcutItem,
+      setPomoMode,
+      togglePomoPhase,
+      startChosenBreak,
+      continueFocusing,
+      savePomoNote,
+      finishPomoSession,
+      submitPomoReportForm,
+      resetPomoToTimer,
+      openEditPomodoroReportModal,
+      saveEditPomodoroReport,
+      viewPomodoroReport,
+      deletePomodoroReport,
+      toggleTodayHighlight,
+      setTodayHighlightPercent,
+      saveTodayHabitLog,
+      addHabitHighlightDraftRow,
+      updateHabitHighlightDraft,
+      removeHabitHighlightDraftRow,
+      addHabitCategory,
+      openEditHabitCategoryModal,
+      saveEditHabitCategory,
+      deleteHabitCategory,
+      addNewHabit,
+      deleteHabit,
+      openEditHabitModal,
+      addEditHabitHighlightRow,
+      removeEditHabitHighlightRow,
+      saveEditHabit,
+      computeTotalStreak,
+      toggleMonthHabitDay,
+      downloadHabitJPG,
+      openNewDreamForm,
+      editDream,
+      saveDream,
+      deleteDream,
+      viewDreamModal,
+      get momDraft() { return momDraft; },
+      set momDraft(v) { momDraft = v; },
+      get momFormOpen() { return momFormOpen; },
+      set momFormOpen(v) { momFormOpen = v; },
+      get editingMomId() { return editingMomId; },
+      set editingMomId(v) { editingMomId = v; },
+      get dreamDraft() { return dreamDraft; },
+      set dreamDraft(v) { dreamDraft = v; },
+      get dreamFormOpen() { return dreamFormOpen; },
+      set dreamFormOpen(v) { dreamFormOpen = v; },
+      get editingDreamId() { return editingDreamId; },
+      set editingDreamId(v) { editingDreamId = v; },
+      get pomoStatsMode() { return pomoStatsMode; },
+      set pomoStatsMode(v) { pomoStatsMode = v; },
+      get habitReportMode() { return habitReportMode; },
+      set habitReportMode(v) { habitReportMode = v; },
+      get habitReportHabitId() { return habitReportHabitId; },
+      set habitReportHabitId(v) { habitReportHabitId = v; },
+      get habitReportMonth() { return habitReportMonth; },
+      set habitReportMonth(v) { habitReportMonth = v; },
+      get habitReportYear() { return habitReportYear; },
+      set habitReportYear(v) { habitReportYear = v; },
+      get editHabitHighlightsDraft() { return editHabitHighlightsDraft; },
+      set editHabitHighlightsDraft(v) { editHabitHighlightsDraft = v; },
+      renderApp
     });
+
+    window.addEventListener('online', () => {
+      updateSyncIndicators(cloudReady ? 'Cloud Sync Aktif • HP & Tablet' : 'Offline Ready • Auto-Save LocalStorage');
+      if (cloudReady && cloudDb) saveState();
+    });
+    window.addEventListener('offline', () => {
+      updateSyncIndicators('Offline Lokal');
+    });
+
+    renderApp();
+    initFirebaseSync();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(function(err) {
+        console.log('Service Worker gagal terdaftar:', err);
+      });
+    }
   </script>
 </body>
 </html>
