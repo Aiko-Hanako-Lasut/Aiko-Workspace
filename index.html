@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -182,6 +181,9 @@
     import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const STORAGE_KEY = 'aiko_workspace_v1';
+    const BACKUP_STORAGE_KEY = 'aiko_workspace_v1_backup';
+    const IDB_NAME = 'AikoWorkspaceOfflineDB';
+    const IDB_STORE = 'workspace_snapshots';
     const DEVICE_ID_KEY = 'aiko_device_client_id';
     const SHARED_DOC_ID = 'aiko_shared_workspace_main';
     const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -232,118 +234,151 @@
       return {
         currentView: 'daily',
         taskCategories: ['Kuliah', 'Organisasi', 'Pribadi'],
-        tasks: [
-          { id: 't1', title: 'Review materi Statistika', category: 'Kuliah', deadline: todayISO(), important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't2', title: 'Siapkan slide rapat mingguan', category: 'Organisasi', deadline: addDaysISO(1), important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't3', title: 'Rangkum jurnal referensi', category: 'Kuliah', deadline: addDaysISO(4), important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't4', title: 'Rapikan catatan praktikum', category: 'Kuliah', deadline: addDaysISO(6), important: false, urgent: false, done: false, completedAt: '' }
-        ],
-        moms: [
-          {
-            id: 'm1',
-            type: 'Meeting Organisasi/Kerja',
-            title: 'Rapat Koordinasi Program Kerja',
-            date: todayISO(),
-            agenda: '1. Evaluasi agenda pekan lalu\n2. Pembagian tugas presentasi',
-            discussion: 'Tim sepakat menyelesaikan slide sebelum hari H rapat dan membagi sesi tanya jawab.',
-            decision: 'Finalisasi draft presentasi H-1 sebelum acara.',
-            todoTitle: 'Kirim draft final ke ketua divisi',
-            todoType: 'Action Item',
-            todoCategory: 'Organisasi',
-            todoDeadline: addDaysISO(1),
-            todoImportant: true,
-            todoUrgent: false
-          }
-        ],
-        shortcuts: [
-          { id: 's1', category: 'Kuliah', name: 'Portal Materi Kuliah', link: 'https://example.com/materi' },
-          { id: 's2', category: 'Organisasi', name: 'Drive Dokumen Rapat', link: 'https://example.com/drive' }
-        ],
-        pomodoroReports: [
-          {
-            id: 'pr1',
-            date: todayISO(),
-            studyMinutes: 50,
-            breakMinutes: 10,
-            sessionsCount: 2,
-            sessionLogs: [
-              { phase: 'Belajar', start: '09:00', end: '09:25', minutes: 25 },
-              { phase: 'Istirahat', start: '09:25', end: '09:30', minutes: 5 },
-              { phase: 'Belajar', start: '09:30', end: '09:55', minutes: 25 },
-              { phase: 'Istirahat', start: '09:55', end: '10:00', minutes: 5 }
-            ],
-            completedItems: 'Review materi Statistika, Rangkum jurnal referensi',
-            appreciation: 'Fokusmu sangat konsisten hari ini, Aiko!',
-            reward: 'Minum kopi susu & istirahat 15 menit',
-            studyNotes: ['09:12 — Cek notifikasi HP setelah sesi selesai'],
-            breakNotes: ['09:27 — Ide topik diskusi kelompok']
-          }
-        ],
+        tasks: [],
+        moms: [],
+        shortcuts: [],
+        pomodoroReports: [],
         habitCategories: ['Kesehatan', 'Belajar', 'Produktivitas'],
-        habits: [
-          {
-            id: 'h1',
-            name: 'Running',
-            category: 'Kesehatan',
-            highlights: [
-              { id: 'hl1', label: '10 MIN', color: '#fbcfe8' },
-              { id: 'hl2', label: '20 MIN', color: '#f9a8d4' },
-              { id: 'hl3', label: '30 MIN', color: '#f472b6' },
-              { id: 'hl4', label: '60 MIN', color: '#e879f9' },
-              { id: 'hl5', label: '60+ MIN', color: '#c026d3' }
-            ]
-          },
-          {
-            id: 'h2',
-            name: 'Baca Buku / Jurnal',
-            category: 'Belajar',
-            highlights: [
-              { id: 'hl6', label: '15 Menit', color: '#60a5fa' },
-              { id: 'hl7', label: '30 Menit', color: '#2563eb' },
-              { id: 'hl8', label: '60+ Menit', color: '#1e3a8a' }
-            ]
-          },
-          {
-            id: 'h3',
-            name: 'Olahraga / Stretching',
-            category: 'Kesehatan',
-            highlights: [
-              { id: 'hl9', label: 'Ringan', color: '#fde047' },
-              { id: 'hl10', label: 'Sedang', color: '#facc15' },
-              { id: 'hl11', label: 'Intens', color: '#d97706' }
-            ]
-          }
-        ],
-        habitLogs: {
-          h1: {
-            [addDaysISO(-2)]: { selections: [{ highlightId: 'hl4', label: '60 MIN', color: '#e879f9', percent: 100 }], note: 'Lari pagi ringan' },
-            [addDaysISO(-1)]: { selections: [{ highlightId: 'hl1', label: '10 MIN', color: '#fbcfe8', percent: 50 }], note: 'Jogging santai' }
-          }
-        },
-        dreams: [
-          {
-            id: 'd1',
-            title: 'Lulus dengan Predikat Cum Laude',
-            challengeRating: 4,
-            desireRating: 5,
-            readiness: 65,
-            notes: 'Perlu konsisten jaga IPK tiap semester dan mulai riset topik skripsi.',
-            steps: '1. Review materi tiap akhir pekan\n2. Konsultasi rutin dengan dosen pembimbing'
-          }
-        ],
-        updatedAt: Date.now(),
-        lastModifiedBy: CLIENT_DEVICE_ID
+        habits: [],
+        habitLogs: {},
+        dreams: [],
+        updatedAt: Date.now()
       };
     }
 
-    function loadState() {
+    function safeReadLocalJson(key) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return getDefaultState();
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
         const parsed = JSON.parse(raw);
-        return { ...getDefaultState(), ...parsed };
+        return parsed && typeof parsed === 'object' ? parsed : null;
       } catch (e) {
-        return getDefaultState();
+        return null;
+      }
+    }
+
+    function openOfflineIdb() {
+      return new Promise((resolve) => {
+        try {
+          if (typeof indexedDB === 'undefined') return resolve(null);
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    function writeOfflineIdbSnapshot(payload) {
+      openOfflineIdb().then((db) => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(payload, 'latest');
+        } catch (e) {}
+      });
+    }
+
+    async function readOfflineIdbSnapshot() {
+      const db = await openOfflineIdb();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get('latest');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    function isNonEmptyObject(val) {
+      return Boolean(val && typeof val === 'object' && !Array.isArray(val) && Object.keys(val).length > 0);
+    }
+
+    function mergePreservingLocalData(baseObj, incomingObj) {
+      const base = { ...getDefaultState(), ...(baseObj || {}) };
+      if (!incomingObj || typeof incomingObj !== 'object') return base;
+
+      const merged = {
+        ...base,
+        ...incomingObj,
+        taskCategories: Array.isArray(incomingObj.taskCategories) && incomingObj.taskCategories.length
+          ? incomingObj.taskCategories
+          : base.taskCategories,
+        tasks: Array.isArray(incomingObj.tasks) && incomingObj.tasks.length
+          ? incomingObj.tasks
+          : (Array.isArray(base.tasks) ? base.tasks : []),
+        moms: Array.isArray(incomingObj.moms) && incomingObj.moms.length
+          ? incomingObj.moms
+          : (Array.isArray(base.moms) ? base.moms : []),
+        shortcuts: Array.isArray(incomingObj.shortcuts) && incomingObj.shortcuts.length
+          ? incomingObj.shortcuts
+          : (Array.isArray(base.shortcuts) ? base.shortcuts : []),
+        pomodoroReports: Array.isArray(incomingObj.pomodoroReports) && incomingObj.pomodoroReports.length
+          ? incomingObj.pomodoroReports
+          : (Array.isArray(base.pomodoroReports) ? base.pomodoroReports : []),
+        habitCategories: Array.isArray(incomingObj.habitCategories) && incomingObj.habitCategories.length
+          ? incomingObj.habitCategories
+          : base.habitCategories,
+        habits: Array.isArray(incomingObj.habits) && incomingObj.habits.length
+          ? incomingObj.habits
+          : (Array.isArray(base.habits) ? base.habits : []),
+        habitLogs: isNonEmptyObject(incomingObj.habitLogs)
+          ? { ...(isNonEmptyObject(base.habitLogs) ? base.habitLogs : {}), ...incomingObj.habitLogs }
+          : (isNonEmptyObject(base.habitLogs) ? base.habitLogs : {}),
+        dreams: Array.isArray(incomingObj.dreams) && incomingObj.dreams.length
+          ? incomingObj.dreams
+          : (Array.isArray(base.dreams) ? base.dreams : []),
+        updatedAt: Math.max(Number(base.updatedAt || 0), Number(incomingObj.updatedAt || 0))
+      };
+
+      return merged;
+    }
+
+    function writeLocalSafely(dataObj) {
+      const cleanPayload = { ...dataObj };
+      try {
+        const serialized = JSON.stringify(cleanPayload);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        localStorage.setItem(BACKUP_STORAGE_KEY, serialized);
+      } catch (e) {}
+      writeOfflineIdbSnapshot(cleanPayload);
+    }
+
+    function loadState() {
+      const primary = safeReadLocalJson(STORAGE_KEY);
+      const backup = safeReadLocalJson(BACKUP_STORAGE_KEY);
+      const defaults = getDefaultState();
+
+      if (!primary && !backup) return defaults;
+
+      const pTs = Number((primary && primary.updatedAt) || 0);
+      const bTs = Number((backup && backup.updatedAt) || 0);
+      const newest = pTs >= bTs ? primary : backup;
+      const older = pTs >= bTs ? backup : primary;
+
+      return mergePreservingLocalData(older || defaults, newest);
+    }
+
+    async function hydrateFromIndexedDbIfNewer() {
+      const idbSnap = await readOfflineIdbSnapshot();
+      if (!idbSnap || typeof idbSnap !== 'object') return;
+      const idbTs = Number(idbSnap.updatedAt || 0);
+      const curTs = Number(state.updatedAt || 0);
+      if (idbTs > curTs || (!safeReadLocalJson(STORAGE_KEY) && idbTs > 0)) {
+        state = mergePreservingLocalData(state, idbSnap);
+        writeLocalSafely(state);
+        renderApp();
       }
     }
 
@@ -402,12 +437,10 @@
 
     function saveState() {
       const nowTs = Date.now();
-      state.updatedAt = nowTs;
+      state.updatedAt = Math.max(nowTs, Number(state.updatedAt || 0) + 1);
       state.lastModifiedBy = CLIENT_DEVICE_ID;
       lastLocalWriteAt = nowTs;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      writeLocalSafely(state);
       pushToFirestore(state, false);
     }
 
@@ -421,21 +454,18 @@
       if (!forceApply && !isFromThisDevice && remoteTs <= localTs) return false;
 
       const keepView = state.currentView;
-      const merged = {
-        ...getDefaultState(),
+      const merged = mergePreservingLocalData(state, {
         ...remote,
         currentView: keepView || remote.currentView || 'daily',
         updatedAt: remoteTs || Date.now()
-      };
+      });
 
       const prevJson = JSON.stringify({ ...state, currentView: undefined, updatedAt: undefined, lastModifiedBy: undefined });
       const nextJson = JSON.stringify({ ...merged, currentView: undefined, updatedAt: undefined, lastModifiedBy: undefined });
       if (!forceApply && prevJson === nextJson) return false;
 
       state = merged;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, updatedAt: remoteTs || Date.now() }));
-      } catch (e) {}
+      writeLocalSafely(state);
       todayChecklistDraft = {};
       renderApp();
       return true;
@@ -1135,13 +1165,13 @@
 
       const renderItem = (t) => `
         <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <label class="flex items-center gap-3 cursor-pointer min-w-0">
-            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTaskDone('${t.id}')" class="w-4 h-4 accent-[#1E3A8A]" />
+          <div class="flex items-center gap-3 min-w-0">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTaskDone('${t.id}')" aria-label="Tandai selesai ${escapeHtml(t.title)}" class="w-4 h-4 accent-[#1E3A8A] cursor-pointer shrink-0" />
             <div class="min-w-0">
               <div class="font-bold text-slate-800 text-sm">${escapeHtml(t.title)}</div>
               <div class="text-xs text-slate-500">${escapeHtml(t.category)} • ${formatDateDDMMYYYY(t.deadline)}</div>
             </div>
-          </label>
+          </div>
           <button type="button" onclick="deleteTask('${t.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
         </div>
       `;
@@ -1168,7 +1198,8 @@
                   <tr class="border-b border-slate-200 text-slate-500">
                     <th class="py-2 pr-3 font-bold">Tugas</th>
                     <th class="py-2 px-3 font-bold">Kategori</th>
-                    <th class="py-2 pl-3 font-bold">Tanggal Selesai</th>
+                    <th class="py-2 px-3 font-bold">Tanggal Selesai</th>
+                    <th class="py-2 pl-3 font-bold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -1176,9 +1207,13 @@
                     <tr>
                       <td class="py-2.5 pr-3 font-semibold text-slate-700">${escapeHtml(t.title)}</td>
                       <td class="py-2.5 px-3 text-slate-600">${escapeHtml(t.category)}</td>
-                      <td class="py-2.5 pl-3 text-emerald-700 font-semibold">${formatDateDDMMYYYY(t.completedAt || todayISO())}</td>
+                      <td class="py-2.5 px-3 text-emerald-700 font-semibold">${formatDateDDMMYYYY(t.completedAt || todayISO())}</td>
+                      <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1.5">
+                        <button type="button" onclick="toggleTaskDone('${t.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] font-bold hover:bg-blue-100">Batalkan</button>
+                        <button type="button" onclick="deleteTask('${t.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 font-bold hover:bg-red-100">Hapus</button>
+                      </td>
                     </tr>
-                  `).join('') : `<tr><td colspan="3" class="py-3 text-slate-400">Belum ada tugas selesai.</td></tr>`}
+                  `).join('') : `<tr><td colspan="4" class="py-3 text-slate-400">Belum ada tugas selesai.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -3155,6 +3190,7 @@
     });
 
     renderApp();
+    hydrateFromIndexedDbIfNewer();
     initFirebaseSync();
 
     if ('serviceWorker' in navigator) {
