@@ -2728,13 +2728,118 @@
       renderApp();
     }
 
+    function buildHabitCellStyle(log) {
+      if (!log || !Array.isArray(log.selections) || !log.selections.length) {
+        return { background: '#ffffff', hasColor: false };
+      }
+      const sels = log.selections.filter(s => s && s.color && (Number(s.percent) > 0 || log.selections.length === 1));
+      if (!sels.length) {
+        return { background: log.selections[0].color || '#ffffff', hasColor: true };
+      }
+      if (sels.length === 1) {
+        return { background: sels[0].color, hasColor: true };
+      }
+      // Hitung porsi persentase secara proporsional untuk gradasi diagonal (split triangle/stripe)
+      const total = sels.reduce((sum, s) => sum + (Number(s.percent) > 0 ? Number(s.percent) : 1), 0);
+      let cursor = 0;
+      const stops = sels.map((s) => {
+        const weight = Number(s.percent) > 0 ? Number(s.percent) : 1;
+        const pct = (weight / total) * 100;
+        const start = cursor;
+        const end = cursor + pct;
+        cursor = end;
+        return `${s.color} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
+      });
+      return {
+        background: `linear-gradient(135deg, ${stops.join(', ')})`,
+        hasColor: true
+      };
+    }
+
+    function openHabitDayDetail(habitId, iso) {
+      const h = state.habits.find(x => x.id === habitId);
+      if (!h) return;
+      const log = state.habitLogs[habitId] && state.habitLogs[habitId][iso];
+      if (!log || ((!log.selections || !log.selections.length) && !log.note)) {
+        // Jika masih kosong, langsung toggle warna default
+        toggleMonthHabitDay(habitId, iso);
+        return;
+      }
+      const sels = Array.isArray(log.selections) ? log.selections : [];
+      const bodyHtml = `
+        <div class="space-y-3">
+          <div class="text-xs font-semibold text-slate-500">${escapeHtml(h.name)} • ${formatDateDDMMYYYY(iso)}</div>
+          ${sels.length ? `
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-[#1E3A8A] uppercase">Highlight Dipilih</div>
+              ${sels.map(s => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <span class="inline-flex items-center gap-2 font-bold text-slate-800">
+                    <span class="w-3.5 h-3.5 rounded-sm border border-slate-400 shrink-0" style="background:${escapeHtml(s.color)}"></span>
+                    <span>${escapeHtml(s.label || 'Highlight')}</span>
+                  </span>
+                  <span class="font-extrabold text-[#1E3A8A]">${Number(s.percent) || 0}%</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="p-3.5 rounded-xl bg-yellow-50/70 border border-yellow-200 space-y-1">
+            <div class="text-xs font-bold text-[#1E3A8A] uppercase">Catatan</div>
+            <p class="text-sm text-slate-800 whitespace-pre-wrap">${escapeHtml(log.note || 'Tidak ada catatan untuk tanggal ini.')}</p>
+          </div>
+        </div>
+      `;
+      const footerHtml = `
+        <button type="button" onclick="toggleMonthHabitDay('${h.id}','${iso}');closeDetailModal();" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100">Hapus Tanda</button>
+        <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Tutup</button>
+      `;
+      openDetailModal(`Detail Habit — ${formatShortDate(iso)}`, bodyHtml, footerHtml);
+    }
+
+    function setHabitReportMode(mode) {
+      habitReportMode = mode;
+      renderApp();
+    }
+
+    function setHabitReportHabit(habitId) {
+      habitReportHabitId = habitId;
+      renderApp();
+    }
+
+    function setHabitReportMonth(monthIdx) {
+      habitReportMonth = Number(monthIdx);
+      renderApp();
+    }
+
+    function setHabitReportYear(yearVal) {
+      habitReportYear = Number(yearVal) || new Date().getFullYear();
+      renderApp();
+    }
+
     function renderHabitReportView() {
-      if (!habitReportHabitId && state.habits[0]) habitReportHabitId = state.habits[0].id;
+      if (!state.habits.length) {
+        return `
+          <div class="space-y-5">
+            <div>
+              <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Laporan Habit</h2>
+              <p class="text-sm text-slate-500">Pilih salah satu dari 3 mode tampilan pixel laporan habit.</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center space-y-3">
+              <p class="text-sm text-slate-600">Belum ada habit yang ditambahkan. Tambahkan habit dulu di menu <strong>Kelola Habits</strong>.</p>
+              <button type="button" onclick="navigate('habit-manage')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs">Buka Kelola Habits</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (!habitReportHabitId || !state.habits.some(x => x.id === habitReportHabitId)) {
+        habitReportHabitId = state.habits[0].id;
+      }
       const h = state.habits.find(x => x.id === habitReportHabitId) || state.habits[0];
       const totalStreak = computeTotalStreak();
 
       let contentHTML = '';
-      if (habitReportMode === 'year' && h) {
+      if (habitReportMode === 'year') {
         contentHTML = `
           <div id="habitReportExportCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 dot-grid flex flex-col items-center space-y-5 overflow-x-auto">
             <h3 class="text-4xl font-serif italic font-bold text-slate-900 text-center leading-tight">Habit<br/>Tracker</h3>
@@ -2751,8 +2856,9 @@
                     ${Array.from({ length: 12 }, (_, mi) => {
                       const iso = `${habitReportYear}-${String(mi + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                       const log = state.habitLogs[h.id] && state.habitLogs[h.id][iso];
-                      const color = (log && log.selections && log.selections[0] && log.selections[0].color) || '#ffffff';
-                      return `<div title="${iso}" class="w-4 h-4 border border-slate-300" style="background:${color}"></div>`;
+                      const styleInfo = buildHabitCellStyle(log);
+                      const hasNote = Boolean(log && log.note && String(log.note).trim());
+                      return `<button type="button" onclick="openHabitDayDetail('${h.id}','${iso}')" title="${iso}${hasNote ? ' (ada catatan)' : ''}" class="relative w-4 h-4 border border-slate-300 cursor-pointer hover:brightness-95 p-0" style="background:${styleInfo.background}">${hasNote ? `<span class="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-slate-900 ring-1 ring-white"></span>` : ''}</button>`;
                     }).join('')}
                   </div>`;
                 }).join('')}
@@ -2774,15 +2880,16 @@
             </div>
           </div>
         `;
-      } else if (habitReportMode === 'month' && h) {
+      } else if (habitReportMode === 'month') {
         let doneDays = 0;
         const tiles = Array.from({ length: 31 }, (_, i) => {
           const day = i + 1;
           const iso = `${habitReportYear}-${String(habitReportMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
           const log = state.habitLogs[h.id] && state.habitLogs[h.id][iso];
-          const color = log && log.selections && log.selections[0] && log.selections[0].color;
-          if (color) doneDays++;
-          return `<button type="button" onclick="toggleMonthHabitDay('${h.id}','${iso}')" title="${iso}" class="py-2.5 rounded-xl font-bold text-xs transition hover:brightness-95 ${color ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-700'}" style="${color ? `background:${color}` : ''}">${day}</button>`;
+          const styleInfo = buildHabitCellStyle(log);
+          const hasNote = Boolean(log && log.note && String(log.note).trim());
+          if (styleInfo.hasColor) doneDays++;
+          return `<button type="button" onclick="openHabitDayDetail('${h.id}','${iso}')" title="${iso}${hasNote ? ' (ada catatan)' : ''}" class="relative py-2.5 rounded-xl font-bold text-xs transition hover:brightness-95 ${styleInfo.hasColor ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-700'}" style="${styleInfo.hasColor ? `background:${styleInfo.background}` : ''}">${day}${hasNote ? `<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-slate-900 ring-1 ring-white"></span>` : ''}</button>`;
         }).join('');
         const pct = Math.round((doneDays / 31) * 100);
 
@@ -2818,8 +2925,9 @@
                       const day = i + 1;
                       const iso = `${habitReportYear}-${String(habitReportMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                       const log = state.habitLogs[hb.id] && state.habitLogs[hb.id][iso];
-                      const color = log && log.selections && log.selections[0] && log.selections[0].color;
-                      return `<td onclick="toggleMonthHabitDay('${hb.id}','${iso}')" title="${escapeHtml(hb.name)} (${iso})" class="border border-slate-900 h-8 p-0.5 text-center cursor-pointer hover:brightness-95" style="${color ? `background:${color}` : 'background:#ffffff'}"></td>`;
+                      const styleInfo = buildHabitCellStyle(log);
+                      const hasNote = Boolean(log && log.note && String(log.note).trim());
+                      return `<td onclick="openHabitDayDetail('${hb.id}','${iso}')" title="${escapeHtml(hb.name)} (${iso})${hasNote ? ' — ada catatan' : ''}" class="relative border border-slate-900 h-8 p-0.5 text-center cursor-pointer hover:brightness-95" style="background:${styleInfo.background}">${hasNote ? `<span class="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-slate-900 ring-1 ring-white"></span>` : ''}</td>`;
                     }).join('');
                     return `<tr><td class="border border-slate-900 px-3 py-1.5 font-bold text-slate-800 bg-white truncate max-w-[176px]">${escapeHtml(hb.name)}</td>${cells}</tr>`;
                   }).join('')}
@@ -2844,22 +2952,22 @@
           </div>
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
             <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="habitReportMode='year';renderApp();" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='year'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Tahunan</button>
-              <button type="button" onclick="habitReportMode='month';renderApp();" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='month'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Bulanan (1 Habit)</button>
-              <button type="button" onclick="habitReportMode='detail';renderApp();" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='detail'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Detail Bulanan</button>
+              <button type="button" onclick="setHabitReportMode('year')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='year'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Tahunan</button>
+              <button type="button" onclick="setHabitReportMode('month')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='month'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Bulanan (1 Habit)</button>
+              <button type="button" onclick="setHabitReportMode('detail')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='detail'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Detail Bulanan</button>
             </div>
             <div class="flex flex-wrap gap-2 items-center">
               ${habitReportMode !== 'detail' && state.habits.length ? `
-                <select onchange="habitReportHabitId=this.value;renderApp();" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+                <select onchange="setHabitReportHabit(this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
                   ${state.habits.map(x => `<option value="${x.id}" ${h && x.id===h.id?'selected':''}>${escapeHtml(x.name)}</option>`).join('')}
                 </select>
               ` : ''}
               ${habitReportMode !== 'year' ? `
-                <select onchange="habitReportMonth=Number(this.value);renderApp();" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+                <select onchange="setHabitReportMonth(this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
                   ${MONTHS_ID.map((m, idx) => `<option value="${idx}" ${idx===habitReportMonth?'selected':''}>${m}</option>`).join('')}
                 </select>
               ` : ''}
-              <input type="number" value="${habitReportYear}" onchange="habitReportYear=Number(this.value)||new Date().getFullYear();renderApp();" class="w-24 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white" />
+              <input type="number" value="${habitReportYear}" onchange="setHabitReportYear(this.value)" class="w-24 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white" />
             </div>
           </div>
           ${contentHTML}
@@ -3183,6 +3291,11 @@
       saveEditHabit,
       computeTotalStreak,
       toggleMonthHabitDay,
+      openHabitDayDetail,
+      setHabitReportMode,
+      setHabitReportHabit,
+      setHabitReportMonth,
+      setHabitReportYear,
       openNewDreamForm,
       editDream,
       saveDream,
