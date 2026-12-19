@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -48,7 +49,7 @@
       </svg>
     </button>
     <h1 id="mobileHeaderTitle" class="font-bold text-[#1E3A8A] text-base">Aiko Workspace</h1>
-    <span id="mobileSyncBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready</span>
+    <button type="button" onclick="forceSyncNow()" id="mobileSyncBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-[#1E3A8A]" title="Klik untuk sinkronkan sekarang">Offline Ready</button>
   </header>
 
   <!-- Mobile Sidebar Overlay -->
@@ -133,7 +134,10 @@
         </svg>
         <span id="desktopSidebarToggleText">Sembunyikan Menu</span>
       </button>
-      <span id="desktopSyncBadge" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready • Auto-Save LocalStorage</span>
+      <div class="flex items-center gap-2">
+        <span id="desktopSyncBadge" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Offline Ready • Auto-Save LocalStorage</span>
+        <button type="button" onclick="forceSyncNow()" class="text-[11px] font-bold px-3 py-1 rounded-full bg-[#FACC15] text-[#1E3A8A] hover:brightness-95 transition">↻ Sinkronkan</button>
+      </div>
     </div>
 
     <!-- Dynamic App Content -->
@@ -175,7 +179,7 @@
   <script type="module">
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const STORAGE_KEY = 'aiko_workspace_v1';
     const DEVICE_ID_KEY = 'aiko_device_client_id';
@@ -210,6 +214,7 @@
     const CLIENT_DEVICE_ID = getClientDeviceId();
     let cloudDb = null;
     let cloudReady = false;
+    let cloudErrorLabel = '';
     let lastLocalWriteAt = 0;
 
     function todayISO() {
@@ -347,24 +352,52 @@
       const dBadge = document.getElementById('desktopSyncBadge');
       const sStatus = document.getElementById('sidebarSyncStatus');
       const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
-      const text = labelText || (cloudReady && online ? 'Cloud Sync Aktif • HP & Tablet' : (online ? 'Offline Ready • Auto-Save LocalStorage' : 'Offline Lokal'));
-      if (mBadge) mBadge.textContent = cloudReady && online ? 'Cloud Sync' : 'Offline Ready';
+
+      let text = labelText;
+      if (!text) {
+        if (cloudErrorLabel) text = cloudErrorLabel;
+        else if (cloudReady && online) text = 'Cloud Sync Aktif • HP & Tablet';
+        else if (online) text = 'Menghubungkan Cloud...';
+        else text = 'Offline Lokal';
+      }
+
+      if (mBadge) mBadge.textContent = cloudErrorLabel ? 'Sync Cek' : (cloudReady && online ? 'Cloud Sync' : 'Offline Ready');
       if (dBadge) dBadge.textContent = text;
       if (sStatus) {
-        sStatus.innerHTML = `<span class="w-2 h-2 rounded-full ${cloudReady && online ? 'bg-[#FACC15]' : 'bg-emerald-400'} shrink-0"></span> ${cloudReady && online ? 'Cloud Sync Aktif' : 'Tersimpan Offline'}`;
+        const dotColor = cloudErrorLabel ? 'bg-red-400' : (cloudReady && online ? 'bg-[#FACC15]' : 'bg-emerald-400');
+        const shortLabel = cloudErrorLabel ? 'Cek Firestore Rules' : (cloudReady && online ? 'Cloud Sync Aktif' : 'Tersimpan Offline');
+        sStatus.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span> ${shortLabel}`;
       }
     }
 
-    function pushToFirestore(dataObj) {
-      if (!cloudReady || !cloudDb || !navigator.onLine) return;
+    function pushToFirestore(dataObj, showFeedback = false) {
+      if (!cloudDb || !navigator.onLine) {
+        if (showFeedback) showToast('Sedang offline — data tersimpan di perangkat ini');
+        return Promise.resolve(false);
+      }
       try {
         const docRef = doc(cloudDb, 'aiko_workspaces', SHARED_DOC_ID);
-        setDoc(docRef, {
+        return setDoc(docRef, {
           ...dataObj,
-          updatedAt: dataObj.updatedAt || Date.now(),
+          updatedAt: Number(dataObj.updatedAt || Date.now()),
           lastModifiedBy: CLIENT_DEVICE_ID
-        }).catch(() => {});
-      } catch (e) {}
+        }).then(() => {
+          cloudErrorLabel = '';
+          updateSyncIndicators('Cloud Sync Aktif • HP & Tablet');
+          if (showFeedback) showToast('Tersinkron ke Cloud!');
+          return true;
+        }).catch((err) => {
+          const code = (err && err.code) || '';
+          cloudErrorLabel = code === 'permission-denied'
+            ? 'Firestore Ditolak (Cek Rules)'
+            : 'Gagal Sync Cloud';
+          updateSyncIndicators(cloudErrorLabel);
+          if (showFeedback) showToast(cloudErrorLabel);
+          return false;
+        });
+      } catch (e) {
+        return Promise.resolve(false);
+      }
     }
 
     function saveState() {
@@ -375,17 +408,17 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
-      pushToFirestore(state);
+      pushToFirestore(state, false);
     }
 
-    function applyRemoteState(remote) {
-      if (!remote || typeof remote !== 'object') return;
+    function applyRemoteState(remote, forceApply = false) {
+      if (!remote || typeof remote !== 'object') return false;
       const remoteTs = Number(remote.updatedAt || 0);
       const localTs = Number(state.updatedAt || 0);
       const isFromThisDevice = remote.lastModifiedBy === CLIENT_DEVICE_ID;
 
-      if (isFromThisDevice && (Date.now() - lastLocalWriteAt) < 2500) return;
-      if (!isFromThisDevice && remoteTs < localTs) return;
+      if (!forceApply && isFromThisDevice && (Date.now() - lastLocalWriteAt) < 1500) return false;
+      if (!forceApply && !isFromThisDevice && remoteTs <= localTs) return false;
 
       const keepView = state.currentView;
       const merged = {
@@ -397,17 +430,47 @@
 
       const prevJson = JSON.stringify({ ...state, currentView: undefined, updatedAt: undefined, lastModifiedBy: undefined });
       const nextJson = JSON.stringify({ ...merged, currentView: undefined, updatedAt: undefined, lastModifiedBy: undefined });
-      if (prevJson === nextJson) return;
+      if (!forceApply && prevJson === nextJson) return false;
 
       state = merged;
-      todayChecklistDraft = {};
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, updatedAt: remoteTs || Date.now() }));
       } catch (e) {}
+      todayChecklistDraft = {};
       renderApp();
-      showToast('Data tersinkron dari perangkat lain!');
+      return true;
     }
 
+    async function forceSyncNow() {
+      if (!navigator.onLine) {
+        showToast('Perangkat sedang offline');
+        return;
+      }
+      if (!cloudDb) {
+        initFirebaseSync();
+        showToast('Mencoba menyambungkan ke Cloud...');
+        return;
+      }
+      try {
+        const docRef = doc(cloudDb, 'aiko_workspaces', SHARED_DOC_ID);
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          const remote = snap.data();
+          const remoteTs = Number(remote.updatedAt || 0);
+          const localTs = Number(state.updatedAt || 0);
+          if (remoteTs > localTs && remote.lastModifiedBy !== CLIENT_DEVICE_ID) {
+            applyRemoteState(remote, true);
+            showToast('Data terbaru dari perangkat lain berhasil ditarik!');
+            return;
+          }
+        }
+        await pushToFirestore(state, true);
+      } catch (e) {
+        showToast('Gagal sinkronisasi — cek koneksi atau Firestore Rules');
+      }
+    }
+
+    let listenerAttached = false;
     function initFirebaseSync() {
       if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) {
         updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
@@ -420,21 +483,43 @@
         cloudDb = db;
 
         const attachRealtimeListener = () => {
+          if (listenerAttached) return;
+          listenerAttached = true;
           cloudReady = true;
           updateSyncIndicators('Cloud Sync Aktif • HP & Tablet');
           const docRef = doc(db, 'aiko_workspaces', SHARED_DOC_ID);
+
+          getDoc(docRef).then((snap) => {
+            if (snap.exists()) {
+              const remote = snap.data();
+              const remoteTs = Number(remote.updatedAt || 0);
+              const localTs = Number(state.updatedAt || 0);
+              if (remoteTs > localTs) {
+                applyRemoteState(remote, true);
+              } else if (localTs > remoteTs && navigator.onLine) {
+                pushToFirestore(state, false);
+              }
+            } else if (navigator.onLine) {
+              pushToFirestore(state, false);
+            }
+          }).catch(() => {});
+
           onSnapshot(
             docRef,
             { includeMetadataChanges: false },
             (snap) => {
+              cloudErrorLabel = '';
               if (snap.exists()) {
-                applyRemoteState(snap.data());
-              } else if (navigator.onLine) {
-                pushToFirestore(state);
+                const changed = applyRemoteState(snap.data(), false);
+                if (changed) showToast('Data tersinkron dari perangkat lain!');
               }
             },
-            () => {
-              updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
+            (err) => {
+              const code = (err && err.code) || '';
+              cloudErrorLabel = code === 'permission-denied'
+                ? 'Firestore Ditolak (Cek Rules)'
+                : 'Koneksi Cloud Terputus';
+              updateSyncIndicators(cloudErrorLabel);
             }
           );
         };
@@ -2965,6 +3050,7 @@
       closeDetailModal,
       playAlarmSound,
       triggerPrintPdf,
+      forceSyncNow,
       toggleInlineStylus,
       setInlineStylusTool,
       clearInlineStylus,
@@ -3056,11 +3142,16 @@
     });
 
     window.addEventListener('online', () => {
-      updateSyncIndicators(cloudReady ? 'Cloud Sync Aktif • HP & Tablet' : 'Offline Ready • Auto-Save LocalStorage');
-      if (cloudReady && cloudDb) pushToFirestore(state);
+      updateSyncIndicators(cloudErrorLabel || (cloudReady ? 'Cloud Sync Aktif • HP & Tablet' : 'Offline Ready • Auto-Save LocalStorage'));
+      if (cloudReady && cloudDb) forceSyncNow();
     });
     window.addEventListener('offline', () => {
       updateSyncIndicators('Offline Lokal');
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && cloudDb) {
+        forceSyncNow();
+      }
     });
 
     renderApp();
