@@ -177,9 +177,6 @@
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // =========================================================================
-    // 1. CONSTANTS, STATE & PERSISTENCE (LocalStorage + Firebase Cloud Sync)
-    // =========================================================================
     const STORAGE_KEY = 'aiko_workspace_v1';
     const DEVICE_ID_KEY = 'aiko_device_client_id';
     const SHARED_DOC_ID = 'aiko_shared_workspace_main';
@@ -378,7 +375,6 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
-
       pushToFirestore(state);
     }
 
@@ -388,7 +384,6 @@
       const localTs = Number(state.updatedAt || 0);
       const isFromThisDevice = remote.lastModifiedBy === CLIENT_DEVICE_ID;
 
-      // Ignore our own recent write echo or stale older snapshots
       if (isFromThisDevice && (Date.now() - lastLocalWriteAt) < 2500) return;
       if (!isFromThisDevice && remoteTs < localTs) return;
 
@@ -449,12 +444,8 @@
         });
 
         signInAnonymously(auth)
-          .then(() => {
-            attachRealtimeListener();
-          })
-          .catch(() => {
-            attachRealtimeListener();
-          });
+          .then(() => attachRealtimeListener())
+          .catch(() => attachRealtimeListener());
       } catch (e) {
         updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
       }
@@ -462,7 +453,6 @@
 
     let state = loadState();
 
-    // Ephemeral UI state (not persisted)
     let sidebarMinimizedDesktop = false;
     let draggedTaskId = null;
     let momFormOpen = false;
@@ -501,9 +491,6 @@
       draftReport: null
     };
 
-    // =========================================================================
-    // 2. UTILITIES & FORMATTING
-    // =========================================================================
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -596,88 +583,12 @@
       try {
         saveState();
         if (customLabel) showToast(customLabel);
-
-        let printedViaIframe = false;
-        try {
-          const modal = document.getElementById('detailModal');
-          const isModalOpen = modal && !modal.classList.contains('hidden');
-          const targetEl = isModalOpen
-            ? (modal.querySelector('div.bg-white') || modal)
-            : (document.getElementById('habitReportExportCard') || document.getElementById('appContent') || document.body);
-
-          if (targetEl) {
-            const iframe = document.createElement('iframe');
-            iframe.style.position = 'fixed';
-            iframe.style.right = '0';
-            iframe.style.bottom = '0';
-            iframe.style.width = '0';
-            iframe.style.height = '0';
-            iframe.style.border = '0';
-            iframe.setAttribute('aria-hidden', 'true');
-            document.body.appendChild(iframe);
-
-            const doc = iframe.contentDocument || iframe.contentWindow.document;
-            doc.open();
-            doc.write(`
-              <!DOCTYPE html>
-              <html lang="id">
-              <head>
-                <meta charset="UTF-8" />
-                <title>Aiko Workspace — Ekspor PDF</title>
-                <script src="https://cdn.tailwindcss.com"><\/script>
-                <style>
-                  body { font-family: 'Inter', sans-serif; background: #ffffff; color: #0f172a; padding: 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                  button, .no-print { display: none !important; }
-                </style>
-              </head>
-              <body>${targetEl.outerHTML}</body>
-              </html>
-            `);
-            doc.close();
-
-            setTimeout(() => {
-              try {
-                const win = iframe.contentWindow;
-                if (win && typeof win.print === 'function') {
-                  win.focus();
-                  win.print();
-                  printedViaIframe = true;
-                }
-              } catch (e) {
-                printedViaIframe = false;
-              }
-              setTimeout(() => {
-                if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
-                if (!printedViaIframe) {
-                  try {
-                    window.print();
-                  } catch (e2) {
-                    showToast('Gunakan menu browser lalu pilih Cetak / Simpan sebagai PDF.');
-                  }
-                }
-              }, 800);
-            }, 250);
-            return;
-          }
-        } catch (iframeErr) {
-          printedViaIframe = false;
-        }
-
-        setTimeout(() => {
-          try {
-            window.print();
-          } catch (err) {
-            showToast('Gagal membuka dialog cetak. Gunakan menu browser lalu pilih Cetak / Simpan sebagai PDF.');
-          }
-        }, 80);
+        window.print();
       } catch (err) {
-        showToast('Gagal menyiapkan tampilan PDF.');
+        showToast('Gunakan menu browser lalu pilih Cetak / Simpan sebagai PDF.');
       }
     }
 
-    // =========================================================================
-    // 3. NAVIGATION & SIDEBAR CONTROLS
-    // =========================================================================
     function toggleSidebar(forceState) {
       const sb = document.getElementById('sidebar');
       const overlay = document.getElementById('sidebarOverlay');
@@ -724,9 +635,6 @@
       if (window.innerWidth < 768) toggleSidebar(false);
     }
 
-    // =========================================================================
-    // 4. INLINE FIELD-LEVEL STYLUS PEN (Canvas 2D Overlay + Gemini Vision)
-    // =========================================================================
     const GEMINI_KEY_STORAGE = 'aiko_gemini_api_key';
 
     function getGeminiApiKey() {
@@ -744,13 +652,12 @@
         `
           <div class="space-y-3 text-sm">
             <p class="text-slate-600 leading-relaxed">
-              Masukkan <strong>Gemini API Key</strong> satu kali agar fitur <strong>Convert to Text</strong> dapat membaca tulisan tanganmu secara akurat. Kunci ini disimpan aman di perangkatmu (<code>localStorage</code>) dan tidak memengaruhi fitur offline lainnya.
+              Masukkan <strong>Gemini API Key</strong> satu kali agar fitur <strong>Convert to Text</strong> dapat membaca tulisan tanganmu secara akurat.
             </p>
             <div>
               <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Gemini API Key</label>
               <input id="geminiApiKeyInput" type="password" value="${escapeHtml(current)}" placeholder="AIzaSy..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-mono" />
             </div>
-            <p class="text-[11px] text-slate-400">Catatan: Jika kamu menggunakan lingkungan Pratinjau otomatis tanpa key pribadi, kamu bisa langsung klik "Lanjutkan Konversi".</p>
           </div>
         `,
         `
@@ -784,29 +691,7 @@
       tCtx.fillStyle = '#FFFFFF';
       tCtx.fillRect(0, 0, temp.width, temp.height);
       tCtx.drawImage(canvas, 0, 0);
-      const dataUrl = temp.toDataURL('image/png');
-      return dataUrl.replace(/^data:image\/png;base64,/, '');
-    }
-
-    async function fetchGeminiWithBackoff(url, payload, maxRetries = 3) {
-      let delay = 1000;
-      for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (response.ok) {
-          return await response.json();
-        }
-        if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
-          await new Promise(resolve => setTimeout(resolve, delay));
-          delay *= 2;
-          continue;
-        }
-        const errText = await response.text().catch(() => '');
-        throw new Error(`HTTP ${response.status}: ${errText || 'Gagal menghubungi Gemini API'}`);
-      }
+      return temp.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
     }
 
     function toggleInlineStylus(fieldId) {
@@ -819,10 +704,8 @@
         wrap.classList.remove('hidden');
         const canvas = document.getElementById(`stylusCanvas-${fieldId}`);
         if (canvas) {
-          const w = Math.max(260, inputEl.offsetWidth || 320);
-          const h = Math.max(120, inputEl.offsetHeight || 130);
-          canvas.width = w;
-          canvas.height = h;
+          canvas.width = Math.max(260, inputEl.offsetWidth || 320);
+          canvas.height = Math.max(120, inputEl.offsetHeight || 130);
           setupInlineCanvasEvents(fieldId, canvas);
         }
         inlineStylusState[fieldId] = { tool: 'pen', drawing: false, strokes: 0 };
@@ -929,73 +812,61 @@
       const st = inlineStylusState[fieldId];
       if (!inputEl || !canvas) return;
 
-      const strokes = st ? st.strokes : 0;
-      if (strokes <= 0) {
+      if (!st || st.strokes <= 0) {
         showToast('Tulis sesuatu di kanvas dulu ya!');
         return;
       }
-
       if (!navigator.onLine) {
-        showToast('Fitur Convert to Text membutuhkan koneksi internet. Coretanmu masih aman tersimpan di kanvas, silakan sambungkan internet lalu klik Convert to Text lagi.');
+        showToast('Convert to Text membutuhkan koneksi internet.');
         return;
       }
 
       const apiKey = getGeminiApiKey();
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-      const origLabel = btn ? btn.textContent : 'Convert to Text';
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Membaca...';
-        btn.classList.add('opacity-70', 'cursor-wait');
       }
 
       try {
         const base64Png = getCanvasWhiteBgBase64(canvas);
-        const prompt = 'Transkripsikan tulisan tangan pada gambar ini menjadi teks polos yang akurat. Pertahankan kata dalam Bahasa Indonesia dan singkatan apa adanya. Kembalikan hanya hasil teksnya tanpa penjelasan tambahan, tanpa tanda kutip, dan tanpa format markdown.';
-
         const payload = {
           contents: [
             {
               role: 'user',
               parts: [
-                { text: prompt },
-                {
-                  inlineData: {
-                    mimeType: 'image/png',
-                    data: base64Png
-                  }
-                }
+                { text: 'Transkripsikan tulisan tangan pada gambar ini menjadi teks polos yang akurat dalam Bahasa Indonesia. Kembalikan hanya teksnya saja.' },
+                { inlineData: { mimeType: 'image/png', data: base64Png } }
               ]
             }
           ]
         };
 
-        const result = await fetchGeminiWithBackoff(apiUrl, payload);
-        const transcribed = (result?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const transcribed = (json?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
         if (!transcribed) {
-          showToast('Tulisan belum terbaca jelas. Coba tulis lebih rapi lalu tekan Convert to Text lagi.');
+          showToast('Tulisan belum terbaca jelas.');
           return;
         }
-
         inputEl.value = inputEl.value ? `${inputEl.value} ${transcribed}` : transcribed;
         inputEl.dispatchEvent(new Event('input', { bubbles: true }));
         clearInlineStylus(fieldId);
         if (wrap) wrap.classList.add('hidden');
         showToast('Tulisan berhasil dikonversi ke teks!');
-      } catch (err) {
-        const msg = String(err && err.message || '');
-        if (!skipKeyPrompt && (msg.includes('400') || msg.includes('401') || msg.includes('403') || msg.includes('API'))) {
-          openApiKeyModal(fieldId);
-        } else {
-          showToast('Gagal mengonversi tulisan. Coretanmu masih aman di kanvas—cek koneksi internet atau API Key lalu coba lagi.');
-        }
+      } catch (e) {
+        if (!skipKeyPrompt) openApiKeyModal(fieldId);
+        else showToast('Gagal mengonversi tulisan. Cek koneksi atau API Key.');
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = origLabel;
-          btn.classList.remove('opacity-70', 'cursor-wait');
+          btn.textContent = 'Convert to Text';
         }
       }
     }
@@ -1008,7 +879,7 @@
               <button type="button" id="stylusPen-${fieldId}" onclick="setInlineStylusTool('${fieldId}','pen')" class="px-2 py-1 rounded-lg bg-[#1E3A8A] text-white font-bold text-[10px]">✏️ Pena</button>
               <button type="button" id="stylusEraser-${fieldId}" onclick="setInlineStylusTool('${fieldId}','eraser')" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold text-[10px]">🧽 Hapus</button>
               <button type="button" onclick="clearInlineStylus('${fieldId}')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold text-[10px]">Bersihkan</button>
-              <button type="button" onclick="openApiKeyModal('${fieldId}')" class="px-1.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold text-[10px]" title="Atur Gemini API Key">⚙️</button>
+              <button type="button" onclick="openApiKeyModal('${fieldId}')" class="px-1.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold text-[10px]">⚙️</button>
             </div>
             <div class="flex items-center gap-1">
               <button type="button" id="stylusConvertBtn-${fieldId}" onclick="convertInlineStylusToText('${fieldId}')" class="px-2 py-1 rounded-lg bg-[#FACC15] text-[#1E3A8A] font-extrabold text-[10px]">Convert to Text</button>
@@ -1020,9 +891,6 @@
       `;
     }
 
-    // =========================================================================
-    // 5. TO-DO LIST PRIORITY VIEWS
-    // =========================================================================
     function toggleTaskDone(id) {
       const t = state.tasks.find(x => x.id === id);
       if (!t) return;
@@ -1085,10 +953,7 @@
       const t = state.tasks.find(x => x.id === id);
       if (!t) return;
       const title = document.getElementById('editTaskTitleInput').value.trim();
-      if (!title) {
-        showToast('Nama Tugas tidak boleh kosong!');
-        return;
-      }
+      if (!title) { showToast('Nama Tugas tidak boleh kosong!'); return; }
       t.title = title;
       t.category = document.getElementById('editTaskCatSelect').value;
       t.deadline = document.getElementById('editTaskDeadlineInput').value || todayISO();
@@ -1131,27 +996,15 @@
     function saveEditTaskCategory(oldCat) {
       const inp = document.getElementById('editTaskCatInput');
       const nextCat = inp ? inp.value.trim() : '';
-      if (!nextCat) {
-        showToast('Nama kategori tidak boleh kosong!');
-        return;
-      }
+      if (!nextCat) { showToast('Nama kategori tidak boleh kosong!'); return; }
       const idx = state.taskCategories.indexOf(oldCat);
       if (idx !== -1) {
-        if (state.taskCategories.includes(nextCat) && nextCat !== oldCat) {
-          state.taskCategories.splice(idx, 1);
-        } else {
-          state.taskCategories[idx] = nextCat;
-        }
+        if (state.taskCategories.includes(nextCat) && nextCat !== oldCat) state.taskCategories.splice(idx, 1);
+        else state.taskCategories[idx] = nextCat;
       }
-      state.tasks.forEach(t => {
-        if (t.category === oldCat) t.category = nextCat;
-      });
-      state.shortcuts.forEach(s => {
-        if (s.category === oldCat) s.category = nextCat;
-      });
-      state.moms.forEach(m => {
-        if (m.todoCategory === oldCat) m.todoCategory = nextCat;
-      });
+      state.tasks.forEach(t => { if (t.category === oldCat) t.category = nextCat; });
+      state.shortcuts.forEach(s => { if (s.category === oldCat) s.category = nextCat; });
+      state.moms.forEach(m => { if (m.todoCategory === oldCat) m.todoCategory = nextCat; });
       saveState();
       closeDetailModal();
       renderApp();
@@ -1159,43 +1012,29 @@
     }
 
     function deleteTaskCategory(catName) {
-      if (state.taskCategories.length <= 1) {
-        showToast('Minimal harus ada 1 kategori tugas.');
-        return;
-      }
+      if (state.taskCategories.length <= 1) { showToast('Minimal harus ada 1 kategori tugas.'); return; }
       const remaining = state.taskCategories.filter(c => c !== catName);
       const fallbackCat = remaining[0];
       state.taskCategories = remaining;
-      state.tasks.forEach(t => {
-        if (t.category === catName) t.category = fallbackCat;
-      });
-      state.shortcuts.forEach(s => {
-        if (s.category === catName) s.category = fallbackCat;
-      });
-      state.moms.forEach(m => {
-        if (m.todoCategory === catName) m.todoCategory = fallbackCat;
-      });
+      state.tasks.forEach(t => { if (t.category === catName) t.category = fallbackCat; });
+      state.shortcuts.forEach(s => { if (s.category === catName) s.category = fallbackCat; });
+      state.moms.forEach(m => { if (m.todoCategory === catName) m.todoCategory = fallbackCat; });
       saveState();
       renderApp();
-      showToast(`Kategori "${catName}" dihapus (item dipindah ke "${fallbackCat}")`);
+      showToast(`Kategori "${catName}" dihapus`);
     }
 
     function addNewTask() {
       const titleEl = document.getElementById('taskTitleInput');
       const title = titleEl ? titleEl.value.trim() : '';
       if (!title) { showToast('Isi Nama Tugas dulu ya!'); return; }
-      const category = document.getElementById('taskCatSelect').value;
-      const deadline = document.getElementById('taskDeadlineInput').value || todayISO();
-      const important = document.getElementById('taskImportantInput').checked;
-      const urgent = document.getElementById('taskUrgentInput').checked;
-
       state.tasks.unshift({
         id: 't' + Date.now(),
         title,
-        category,
-        deadline,
-        important,
-        urgent,
+        category: document.getElementById('taskCatSelect').value,
+        deadline: document.getElementById('taskDeadlineInput').value || todayISO(),
+        important: document.getElementById('taskImportantInput').checked,
+        urgent: document.getElementById('taskUrgentInput').checked,
         done: false,
         completedAt: ''
       });
@@ -1228,21 +1067,14 @@
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Daftar Harian</h2>
             <p class="text-sm text-slate-500">Fokuskan perhatian pada tugas Hari H / H-1 deadline, pantau antrean, dan cek tugas selesai.</p>
           </div>
-
           <section class="bg-white rounded-2xl p-5 shadow-sm border border-red-200 space-y-3">
             <h3 class="font-extrabold text-red-600 text-base">Selesaikan Sekarang!!! (Hari H / H-1 Deadline)</h3>
-            <div class="space-y-2">
-              ${nowUrgent.length ? nowUrgent.map(renderItem).join('') : `<p class="text-xs text-slate-400">Tidak ada tugas H-1 atau Hari H deadline.</p>`}
-            </div>
+            <div class="space-y-2">${nowUrgent.length ? nowUrgent.map(renderItem).join('') : `<p class="text-xs text-slate-400">Tidak ada tugas H-1 atau Hari H deadline.</p>`}</div>
           </section>
-
           <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
             <h3 class="font-extrabold text-[#1E3A8A] text-base">Tugas yang Sedang Menanti (H-3 atau lebih)</h3>
-            <div class="space-y-2">
-              ${waiting.length ? waiting.map(renderItem).join('') : `<p class="text-xs text-slate-400">Belum ada tugas menanti.</p>`}
-            </div>
+            <div class="space-y-2">${waiting.length ? waiting.map(renderItem).join('') : `<p class="text-xs text-slate-400">Belum ada tugas menanti.</p>`}</div>
           </section>
-
           <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
             <h3 class="font-extrabold text-emerald-700 text-base">Tugas Selesai</h3>
             <div class="overflow-x-auto">
@@ -1282,7 +1114,6 @@
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Kelola Data Tugas</h2>
             <p class="text-sm text-slate-500">Tambah tugas baru, atur kategori &amp; deadline, lalu kelola tugas aktif per kategori.</p>
           </div>
-
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -1302,7 +1133,6 @@
                 </select>
               </div>
             </div>
-
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Atur Deadline</label>
@@ -1313,7 +1143,6 @@
                 <button type="button" onclick="addTaskCategory()" class="px-4 py-2.5 rounded-xl bg-blue-50 text-[#1E3A8A] border border-blue-200 font-bold text-xs shrink-0">+ Kat</button>
               </div>
             </div>
-
             <div class="pt-2 border-t border-slate-100 space-y-2">
               <div class="text-xs font-bold text-slate-600">Daftar Kategori Tugas:</div>
               <div class="flex flex-wrap gap-2">
@@ -1326,17 +1155,10 @@
                 `).join('')}
               </div>
             </div>
-
             <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
               <div class="flex items-center gap-5 text-sm font-semibold text-slate-700">
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input id="taskImportantInput" type="checkbox" class="w-4 h-4 accent-[#1E3A8A]" />
-                  <span>Penting</span>
-                </label>
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input id="taskUrgentInput" type="checkbox" class="w-4 h-4 accent-[#1E3A8A]" />
-                  <span>Mendesak</span>
-                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input id="taskImportantInput" type="checkbox" class="w-4 h-4 accent-[#1E3A8A]" /><span>Penting</span></label>
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input id="taskUrgentInput" type="checkbox" class="w-4 h-4 accent-[#1E3A8A]" /><span>Mendesak</span></label>
               </div>
               <button type="button" onclick="addNewTask()" class="px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900 shadow-sm">+ Tambah Tugas</button>
             </div>
@@ -1457,10 +1279,7 @@
       if (!t) return;
       const inp = document.getElementById('editTimelineDateInput');
       const nextDate = inp ? inp.value : '';
-      if (!nextDate) {
-        showToast('Pilih tanggal deadline dulu ya!');
-        return;
-      }
+      if (!nextDate) { showToast('Pilih tanggal deadline dulu ya!'); return; }
       t.deadline = nextDate;
       saveState();
       closeDetailModal();
@@ -1478,7 +1297,6 @@
             </div>
             <button type="button" onclick="triggerPrintPdf('Menyiapkan PDF Timeline Kategori...')" class="px-4 py-2 rounded-xl bg-[#FACC15] text-[#1E3A8A] font-extrabold text-xs shadow-sm">🖨️ Cetak / Ekspor PDF</button>
           </div>
-
           <div class="space-y-4">
             ${state.taskCategories.map(cat => {
               const list = state.tasks
@@ -1523,9 +1341,6 @@
       `;
     }
 
-    // =========================================================================
-    // 6. NOTULENSI (MoM) & SHORTCUT LINK
-    // =========================================================================
     function openNewMomForm() {
       editingMomId = null;
       momDraft = {
@@ -1634,7 +1449,6 @@
                   <input type="date" value="${momDraft.date}" onchange="momDraft.date=this.value" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" />
                 </div>
               </div>
-
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-xs font-bold text-slate-700">Daftar Agenda yang Dilakukan</label>
@@ -1645,7 +1459,6 @@
                   ${inlineStylusOverlayHTML('momAgendaInput')}
                 </div>
               </div>
-
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-xs font-bold text-slate-700">Isi Pembahasan</label>
@@ -1656,7 +1469,6 @@
                   ${inlineStylusOverlayHTML('momDiscussionInput')}
                 </div>
               </div>
-
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-xs font-bold text-slate-700">Keputusan Bahasan</label>
@@ -1667,7 +1479,6 @@
                   ${inlineStylusOverlayHTML('momDecisionInput')}
                 </div>
               </div>
-
               <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-extrabold text-[#1E3A8A]">To-Do List / Action Item (Otomatis ke Daftar Tugas)</span>
@@ -1688,7 +1499,6 @@
                   <label class="inline-flex items-center gap-1.5"><input type="checkbox" ${momDraft.todoUrgent?'checked':''} onchange="momDraft.todoUrgent=this.checked" /> Mendesak</label>
                 </div>
               </div>
-
               <div class="flex justify-end gap-2">
                 <button type="button" onclick="momFormOpen=false;editingMomId=null;renderApp();" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Batal</button>
                 <button type="button" onclick="saveMom()" class="px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900">Simpan Notulensi</button>
@@ -1707,7 +1517,6 @@
             </div>
             <button type="button" onclick="openNewMomForm()" class="px-4 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900 shadow-sm">+ Buat MoM</button>
           </div>
-
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             ${state.moms.map(m => `
               <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-2.5">
@@ -1774,10 +1583,7 @@
       const cat = document.getElementById('editScCat').value;
       const name = document.getElementById('editScName').value.trim();
       let link = document.getElementById('editScLink').value.trim();
-      if (!name || !link) {
-        showToast('Nama Shortcut dan Link tidak boleh kosong!');
-        return;
-      }
+      if (!name || !link) { showToast('Nama Shortcut dan Link tidak boleh kosong!'); return; }
       if (!/^https?:\/\//i.test(link)) link = 'https://' + link;
       s.category = cat;
       s.name = name;
@@ -1819,7 +1625,6 @@
             </div>
             <button type="button" onclick="addShortcutItem()" class="px-4 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900">+ Simpan</button>
           </div>
-
           <div class="space-y-4">
             ${state.taskCategories.map(cat => {
               const list = state.shortcuts.filter(s => s.category === cat);
@@ -1858,9 +1663,6 @@
       `;
     }
 
-    // =========================================================================
-    // 7. POMODORO (Belajar, Laporan, Statistik)
-    // =========================================================================
     function setPomoMode(mode) {
       pomo.running = false;
       clearInterval(pomo.interval);
@@ -2161,10 +1963,7 @@
       const r = state.pomodoroReports.find(x => x.id === id);
       if (!r) return;
       const dt = document.getElementById('editPrDate').value;
-      if (!dt) {
-        showToast('Tanggal laporan tidak boleh kosong!');
-        return;
-      }
+      if (!dt) { showToast('Tanggal laporan tidak boleh kosong!'); return; }
       r.date = dt;
       r.studyMinutes = Math.max(0, Number(document.getElementById('editPrStudy').value) || 0);
       r.breakMinutes = Math.max(0, Number(document.getElementById('editPrBreak').value) || 0);
@@ -2196,10 +1995,6 @@
               <strong class="text-[#1E3A8A] block mb-1">Catatan / Hal yang Kepikiran Saat Istirahat</strong>
               <p class="whitespace-pre-wrap text-slate-700">${escapeHtml((r.breakNotes||[]).join('\n') || '-')}</p>
             </div>
-            <div>
-              <strong class="text-[#1E3A8A] block mb-1">Rincian Sesi (Belajar vs Istirahat):</strong>
-              ${(r.sessionLogs||[]).map(s => `<div class="py-0.5">${escapeHtml(s.phase)}: ${escapeHtml(s.start)}–${escapeHtml(s.end)} (${s.minutes} mnt)</div>`).join('') || '-'}
-            </div>
           </div>
         `,
         `<button type="button" onclick="triggerPrintPdf('Menyiapkan PDF Laporan Pomodoro...')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-semibold text-sm">🖨️ Download PDF</button><button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm">Tutup</button>`
@@ -2224,7 +2019,6 @@
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Pomodoro Laporan</h2>
             <p class="text-sm text-slate-500">Ringkasan durasi belajar vs istirahat &amp; kumpulan laporan sesi.</p>
           </div>
-
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
               <div class="text-xs font-semibold text-slate-500">Total Waktu Belajar</div>
@@ -2239,7 +2033,6 @@
               <div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalFreqAll} sesi</div>
             </div>
           </div>
-
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             ${state.pomodoroReports.map(r => {
               const freq = (r.sessionLogs && r.sessionLogs.length) || r.sessionsCount || 1;
@@ -2300,7 +2093,6 @@
               <button type="button" onclick="pomoStatsMode='monthly';renderApp();" class="px-3 py-1.5 rounded-lg ${pomoStatsMode==='monthly'?'bg-[#1E3A8A] text-white':'text-slate-600'}">Bulan ke Bulan</button>
             </div>
           </div>
-
           <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
             <h3 class="font-extrabold text-[#1E3A8A] text-sm">Trend Bar Waktu Belajar Aiko (Menit)</h3>
             <div class="space-y-2">
@@ -2317,7 +2109,6 @@
               }).join('') : `<p class="text-xs text-slate-400">Belum ada data waktu belajar.</p>`}
             </div>
           </section>
-
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-2.5">
               <h3 class="font-extrabold text-[#1E3A8A] text-sm">Top 10 Hal yang Aiko Lakukan / Pelajari / Kerjakan</h3>
@@ -2336,9 +2127,6 @@
       `;
     }
 
-    // =========================================================================
-    // 8. HABITS (Checklist Hari Ini, Kelola Habits, Laporan Habit)
-    // =========================================================================
     function getTodayHabitDraft(h) {
       const dateStr = todayISO();
       if (todayChecklistDraft[h.id]) return todayChecklistDraft[h.id];
@@ -2457,12 +2245,10 @@
             </div>
             <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Blue • White • Yellow</span>
           </div>
-
           <section class="space-y-3">
             <h3 class="font-extrabold text-amber-600 text-sm uppercase">Belum Diisi (${unfilled.length})</h3>
             <div class="space-y-3">${unfilled.length ? unfilled.map(renderCard).join('') : `<div class="bg-white rounded-2xl p-4 text-xs text-slate-500 border border-slate-200">Semua habit hari ini sudah diisi! Hebat Aiko 🎉</div>`}</div>
           </section>
-
           <section class="space-y-3">
             <h3 class="font-extrabold text-[#1E3A8A] text-sm uppercase">Sudah Diisi (Tetap Bisa Diedit)</h3>
             <div class="space-y-3">${filled.length ? filled.map(renderCard).join('') : `<div class="bg-white rounded-2xl p-4 text-xs text-slate-400 border border-slate-200">Belum ada habit yang diisi.</div>`}</div>
@@ -2473,8 +2259,7 @@
 
     function addHabitHighlightDraftRow() {
       const palette = ['#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb7185'];
-      const nextColor = palette[newHabitHighlightsDraft.length % palette.length];
-      newHabitHighlightsDraft.push({ label: '', color: nextColor });
+      newHabitHighlightsDraft.push({ label: '', color: palette[newHabitHighlightsDraft.length % palette.length] });
       renderApp();
     }
 
@@ -2518,21 +2303,13 @@
     function saveEditHabitCategory(oldCat) {
       const inp = document.getElementById('editHabitCatInput');
       const nextCat = inp ? inp.value.trim() : '';
-      if (!nextCat) {
-        showToast('Nama kategori habit tidak boleh kosong!');
-        return;
-      }
+      if (!nextCat) { showToast('Nama kategori habit tidak boleh kosong!'); return; }
       const idx = state.habitCategories.indexOf(oldCat);
       if (idx !== -1) {
-        if (state.habitCategories.includes(nextCat) && nextCat !== oldCat) {
-          state.habitCategories.splice(idx, 1);
-        } else {
-          state.habitCategories[idx] = nextCat;
-        }
+        if (state.habitCategories.includes(nextCat) && nextCat !== oldCat) state.habitCategories.splice(idx, 1);
+        else state.habitCategories[idx] = nextCat;
       }
-      state.habits.forEach(h => {
-        if (h.category === oldCat) h.category = nextCat;
-      });
+      state.habits.forEach(h => { if (h.category === oldCat) h.category = nextCat; });
       saveState();
       closeDetailModal();
       renderApp();
@@ -2540,19 +2317,14 @@
     }
 
     function deleteHabitCategory(catName) {
-      if (state.habitCategories.length <= 1) {
-        showToast('Minimal harus ada 1 kategori habit.');
-        return;
-      }
+      if (state.habitCategories.length <= 1) { showToast('Minimal harus ada 1 kategori habit.'); return; }
       const remaining = state.habitCategories.filter(c => c !== catName);
       const fallbackCat = remaining[0];
       state.habitCategories = remaining;
-      state.habits.forEach(h => {
-        if (h.category === catName) h.category = fallbackCat;
-      });
+      state.habits.forEach(h => { if (h.category === catName) h.category = fallbackCat; });
       saveState();
       renderApp();
-      showToast(`Kategori habit "${catName}" dihapus (habit dipindah ke "${fallbackCat}")`);
+      showToast(`Kategori habit "${catName}" dihapus`);
     }
 
     function addNewHabit() {
@@ -2564,12 +2336,7 @@
         .filter(hl => hl.label.length > 0);
       if (!validHighlights.length) { showToast('Minimal isi 1 jenis highlight ya!'); return; }
 
-      state.habits.push({
-        id: 'h' + Date.now(),
-        name,
-        category,
-        highlights: validHighlights
-      });
+      state.habits.push({ id: 'h' + Date.now(), name, category, highlights: validHighlights });
       newHabitHighlightsDraft = [
         { label: 'Ringan', color: '#93c5fd' },
         { label: 'Sedang', color: '#3b82f6' },
@@ -2663,17 +2430,11 @@
       const h = state.habits.find(x => x.id === id);
       if (!h) return;
       const name = document.getElementById('editHabitNameInput').value.trim();
-      if (!name) {
-        showToast('Nama Habit tidak boleh kosong!');
-        return;
-      }
+      if (!name) { showToast('Nama Habit tidak boleh kosong!'); return; }
       const validHighlights = editHabitHighlightsDraft
         .map((hl, i) => ({ id: hl.id || ('hl' + Date.now() + '_' + i), label: (hl.label || '').trim(), color: hl.color || '#3b82f6' }))
         .filter(hl => hl.label.length > 0);
-      if (!validHighlights.length) {
-        showToast('Minimal isi 1 jenis highlight ya!');
-        return;
-      }
+      if (!validHighlights.length) { showToast('Minimal isi 1 jenis highlight ya!'); return; }
       h.name = name;
       h.category = document.getElementById('editHabitCatSelect').value;
       h.highlights = validHighlights;
@@ -2690,7 +2451,6 @@
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Kelola Habits</h2>
             <p class="text-sm text-slate-500">Atur nama habit, kategori, serta jenis highlight beserta warnanya masing-masing.</p>
           </div>
-
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -2704,7 +2464,6 @@
                 </select>
               </div>
             </div>
-
             <div class="flex gap-2 items-end">
               <div class="flex-1">
                 <label class="block text-xs font-bold text-slate-700 mb-1">Tambah Kategori Habit Baru</label>
@@ -2712,7 +2471,6 @@
               </div>
               <button type="button" onclick="addHabitCategory()" class="px-4 py-2 rounded-xl bg-blue-50 text-[#1E3A8A] border border-blue-200 font-bold text-sm">+ Kategori</button>
             </div>
-
             <div class="pt-2 border-t border-slate-100 space-y-2">
               <div class="text-xs font-bold text-slate-600">Daftar Kategori Habit:</div>
               <div class="flex flex-wrap gap-2">
@@ -2725,7 +2483,6 @@
                 `).join('')}
               </div>
             </div>
-
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="text-xs font-bold text-slate-700">Jenis-jenis Highlight untuk Pixel (Label &amp; Warna Terpisah)</label>
@@ -2734,14 +2491,13 @@
               <div class="space-y-2">
                 ${newHabitHighlightsDraft.map((hl, idx) => `
                   <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200">
-                    <input type="color" value="${hl.color}" onchange="updateHabitHighlightDraft(${idx}, 'color', this.value)" class="w-10 h-9 border border-slate-300 rounded-lg p-0.5 bg-white shrink-0 cursor-pointer" title="Pilih warna highlight" />
-                    <input type="text" value="${escapeHtml(hl.label)}" oninput="updateHabitHighlightDraft(${idx}, 'label', this.value)" placeholder="Label highlight (contoh: 15 Menit)..." class="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+                    <input type="color" value="${hl.color}" onchange="updateHabitHighlightDraft(${idx}, 'color', this.value)" class="w-10 h-9 border border-slate-300 rounded-lg p-0.5 bg-white shrink-0 cursor-pointer" />
+                    <input type="text" value="${escapeHtml(hl.label)}" oninput="updateHabitHighlightDraft(${idx}, 'label', this.value)" placeholder="Label highlight..." class="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
                     ${newHabitHighlightsDraft.length > 1 ? `<button type="button" onclick="removeHabitHighlightDraftRow(${idx})" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100 shrink-0">Hapus</button>` : ''}
                   </div>
                 `).join('')}
               </div>
             </div>
-
             <div class="flex justify-end">
               <button type="button" onclick="addNewHabit()" class="px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900">+ Tambah Habit</button>
             </div>
@@ -2811,122 +2567,6 @@
       }
       saveState();
       renderApp();
-    }
-
-    function downloadHabitJPG() {
-      try {
-        const container = document.getElementById('habitReportExportCard');
-        if (!container) {
-          showToast('Tampilan laporan habit tidak ditemukan.');
-          return;
-        }
-
-        const rect = container.getBoundingClientRect();
-        const width = Math.max(600, Math.ceil(container.scrollWidth || rect.width || 800));
-        const height = Math.max(400, Math.ceil(container.scrollHeight || rect.height || 600));
-
-        const clone = container.cloneNode(true);
-        const origNodes = [container, ...container.querySelectorAll('*')];
-        const clonedNodes = [clone, ...clone.querySelectorAll('*')];
-        const styleProps = [
-          'background', 'backgroundColor', 'color', 'border', 'borderColor',
-          'borderWidth', 'borderStyle', 'borderRadius', 'padding', 'margin',
-          'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
-          'textAlign', 'display', 'gridTemplateColumns', 'gap', 'width', 'height'
-        ];
-
-        for (let i = 0; i < origNodes.length && i < clonedNodes.length; i++) {
-          const cs = window.getComputedStyle(origNodes[i]);
-          const target = clonedNodes[i];
-          if (target && target.style) {
-            styleProps.forEach(prop => {
-              try {
-                if (cs[prop]) target.style[prop] = cs[prop];
-              } catch (e) {}
-            });
-          }
-        }
-
-        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-        const serialized = new XMLSerializer().serializeToString(clone);
-        const svgMarkup = `
-          <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-            <foreignObject width="100%" height="100%">
-              <div xmlns="http://www.w3.org/1999/xhtml" style="background:#ffffff;width:${width}px;height:${height}px;">
-                ${serialized}
-              </div>
-            </foreignObject>
-          </svg>
-        `;
-
-        const safeHabit = (habitReportMode === 'detail' ? 'Semua-Habit' : ((state.habits.find(x => x.id === habitReportHabitId) || {}).name || 'Habit')).replace(/[^a-zA-Z0-9_-]+/g, '-');
-        const fileName = `Laporan-Habit-${habitReportMode}-${safeHabit}-${habitReportYear}.jpg`;
-
-        const triggerAnchorDownload = (href, revokeAfter) => {
-          const link = document.createElement('a');
-          link.download = fileName;
-          link.href = href;
-          link.rel = 'noopener';
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          if (revokeAfter) {
-            setTimeout(() => URL.revokeObjectURL(href), 1800);
-          }
-          showToast('Gambar JPG Laporan Habit berhasil diunduh!');
-        };
-
-        const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-        const svgUrl = URL.createObjectURL(svgBlob);
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-
-        img.onload = function () {
-          try {
-            const canvas = document.createElement('canvas');
-            const scale = Math.min(2, window.devicePixelRatio || 1.5);
-            canvas.width = Math.round(width * scale);
-            canvas.height = Math.round(height * scale);
-            const ctx = canvas.getContext('2d');
-            ctx.scale(scale, scale);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, width, height);
-            ctx.drawImage(img, 0, 0, width, height);
-            URL.revokeObjectURL(svgUrl);
-
-            if (typeof canvas.toBlob === 'function') {
-              canvas.toBlob(function (blob) {
-                if (blob) {
-                  const dlUrl = URL.createObjectURL(blob);
-                  triggerAnchorDownload(dlUrl, true);
-                } else {
-                  try {
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
-                    triggerAnchorDownload(dataUrl, false);
-                  } catch (eData) {
-                    triggerPrintPdf('Ekspor JPG terbatas di browser ini, membuka opsi Cetak / Simpan PDF...');
-                  }
-                }
-              }, 'image/jpeg', 0.94);
-            } else {
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
-              triggerAnchorDownload(dataUrl, false);
-            }
-          } catch (canvasErr) {
-            URL.revokeObjectURL(svgUrl);
-            triggerPrintPdf('Membuka opsi Cetak / Simpan PDF sebagai alternatif...');
-          }
-        };
-
-        img.onerror = function () {
-          URL.revokeObjectURL(svgUrl);
-          triggerPrintPdf('Browser membatasi ekspor gambar langsung, membuka opsi Cetak / Simpan PDF...');
-        };
-
-        img.src = svgUrl;
-      } catch (err) {
-        triggerPrintPdf('Membuka opsi Cetak / Simpan PDF...');
-      }
     }
 
     function renderHabitReportView() {
@@ -3002,26 +2642,15 @@
       } else {
         contentHTML = `
           <div id="habitReportExportCard" class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4 overflow-x-auto">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-sm font-extrabold text-slate-900">
-                Month : <span class="text-[#1E3A8A] underline decoration-2 underline-offset-4">${MONTHS_ID[habitReportMonth]} ${habitReportYear}</span>
-              </div>
-              <div class="text-lg sm:text-xl font-extrabold tracking-wide text-slate-900 flex items-center gap-2">
-                <span>✱ ✱ ✱</span>
-                <span>Habit Tracker</span>
-                <span>✱ ✱ ✱</span>
-              </div>
-              <div class="hidden sm:block w-24"></div>
+            <div class="text-sm font-extrabold text-slate-900">
+              Month : <span class="text-[#1E3A8A] underline decoration-2 underline-offset-4">${MONTHS_ID[habitReportMonth]} ${habitReportYear}</span>
             </div>
-
             <div class="min-w-[820px]">
               <table class="w-full border-collapse text-xs">
                 <thead>
                   <tr>
                     <th class="border-2 border-slate-900 bg-white px-3 py-2 text-left font-extrabold text-slate-900 w-44">Habits</th>
-                    ${Array.from({ length: 31 }, (_, i) => `
-                      <th class="border-2 border-slate-900 bg-white py-2 px-0.5 text-center font-bold text-slate-900 w-7">${i + 1}</th>
-                    `).join('')}
+                    ${Array.from({ length: 31 }, (_, i) => `<th class="border-2 border-slate-900 bg-white py-2 px-0.5 text-center font-bold text-slate-900 w-7">${i + 1}</th>`).join('')}
                   </tr>
                 </thead>
                 <tbody>
@@ -3031,22 +2660,10 @@
                       const iso = `${habitReportYear}-${String(habitReportMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                       const log = state.habitLogs[hb.id] && state.habitLogs[hb.id][iso];
                       const color = log && log.selections && log.selections[0] && log.selections[0].color;
-                      const noteTitle = log && log.note ? ` — ${escapeHtml(log.note)}` : '';
-                      return `<td onclick="toggleMonthHabitDay('${hb.id}','${iso}')" title="${escapeHtml(hb.name)} (${iso})${noteTitle}" class="border border-slate-900 h-8 p-0.5 text-center cursor-pointer hover:brightness-95" style="${color ? `background:${color}` : 'background:#ffffff'}"></td>`;
+                      return `<td onclick="toggleMonthHabitDay('${hb.id}','${iso}')" title="${escapeHtml(hb.name)} (${iso})" class="border border-slate-900 h-8 p-0.5 text-center cursor-pointer hover:brightness-95" style="${color ? `background:${color}` : 'background:#ffffff'}"></td>`;
                     }).join('');
-                    return `
-                      <tr>
-                        <td class="border border-slate-900 px-3 py-1.5 font-bold text-slate-800 bg-white truncate max-w-[176px]">${escapeHtml(hb.name)}</td>
-                        ${cells}
-                      </tr>
-                    `;
+                    return `<tr><td class="border border-slate-900 px-3 py-1.5 font-bold text-slate-800 bg-white truncate max-w-[176px]">${escapeHtml(hb.name)}</td>${cells}</tr>`;
                   }).join('')}
-                  ${Array.from({ length: Math.max(0, 6 - state.habits.length) }, () => `
-                    <tr>
-                      <td class="border border-slate-900 px-3 h-8 bg-white"></td>
-                      ${Array.from({ length: 31 }, () => `<td class="border border-slate-900 h-8 bg-white"></td>`).join('')}
-                    </tr>
-                  `).join('')}
                 </tbody>
               </table>
             </div>
@@ -3063,18 +2680,15 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-900 font-extrabold text-xs">🔥 Total Streak: ${totalStreak} hari</span>
-              <button type="button" onclick="downloadHabitJPG()" class="px-4 py-2 rounded-xl bg-[#FACC15] text-[#1E3A8A] font-extrabold text-xs shadow-sm">🖼️ Download JPG</button>
               <button type="button" onclick="triggerPrintPdf('Menyiapkan PDF Laporan Habit...')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs shadow-sm">🖨️ Cetak PDF</button>
             </div>
           </div>
-
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="habitReportMode='year';renderApp();" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='year'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Tahunan</button>
               <button type="button" onclick="habitReportMode='month';renderApp();" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='month'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Bulanan (1 Habit)</button>
               <button type="button" onclick="habitReportMode='detail';renderApp();" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='detail'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Detail Bulanan</button>
             </div>
-
             <div class="flex flex-wrap gap-2 items-center">
               ${habitReportMode !== 'detail' && state.habits.length ? `
                 <select onchange="habitReportHabitId=this.value;renderApp();" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
@@ -3089,15 +2703,11 @@
               <input type="number" value="${habitReportYear}" onchange="habitReportYear=Number(this.value)||new Date().getFullYear();renderApp();" class="w-24 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white" />
             </div>
           </div>
-
           ${contentHTML}
         </div>
       `;
     }
 
-    // =========================================================================
-    // 9. DREAM TO EXECUTE
-    // =========================================================================
     function renderStarsDisplay(count) {
       const n = Math.max(0, Math.min(5, Number(count) || 0));
       return Array.from({ length: 5 }, (_, i) =>
@@ -3184,23 +2794,12 @@
                 <div class="mt-1.5 flex items-center gap-0.5">${renderStarsDisplay(d.desireRating)}</div>
               </div>
             </div>
-
             <div class="space-y-1.5">
               <div class="text-sm font-extrabold text-slate-800">Persiapan Saat Ini: ${pct}%</div>
-              <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                <div class="h-full rounded-full bg-[#1E3A8A]" style="width:${pct}%"></div>
-              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden"><div class="h-full rounded-full bg-[#1E3A8A]" style="width:${pct}%"></div></div>
             </div>
-
-            <div>
-              <div class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A8A] mb-1">CATATAN / PERSIAPAN</div>
-              <p class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(d.notes || '-')}</p>
-            </div>
-
-            <div>
-              <div class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A8A] mb-1">LANGKAH-LANGKAH</div>
-              <p class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(d.steps || '-')}</p>
-            </div>
+            <div><div class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A8A] mb-1">CATATAN / PERSIAPAN</div><p class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(d.notes || '-')}</p></div>
+            <div><div class="text-xs font-extrabold uppercase tracking-wider text-[#1E3A8A] mb-1">LANGKAH-LANGKAH</div><p class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(d.steps || '-')}</p></div>
           </div>
         `,
         `
@@ -3218,13 +2817,11 @@
               <h2 class="text-2xl font-extrabold text-[#1E3A8A]">${editingDreamId ? 'Edit Target Impian' : 'Buat Target Impian'}</h2>
               <button type="button" onclick="dreamFormOpen=false;editingDreamId=null;renderApp();" class="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs">← Kembali</button>
             </div>
-
             <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Judul Target / Impian</label>
                 <input id="dreamTitleInput" type="text" value="${escapeHtml(dreamDraft.title)}" oninput="dreamDraft.title=this.value" placeholder="Contoh: Lulus dengan Predikat Cum Laude" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
               </div>
-
               <div class="grid grid-cols-2 gap-4">
                 <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                   <div class="text-xs font-bold text-slate-600 mb-1.5">Seberapa Menantang</div>
@@ -3235,7 +2832,6 @@
                   <div class="flex items-center gap-1">${renderClickableStars('desireRating', dreamDraft.desireRating)}</div>
                 </div>
               </div>
-
               <div>
                 <div class="flex items-center justify-between text-xs font-extrabold text-slate-800 mb-1">
                   <span>Persiapan Saat Ini</span>
@@ -3243,7 +2839,6 @@
                 </div>
                 <input type="range" min="0" max="100" value="${dreamDraft.readiness}" oninput="dreamDraft.readiness=Number(this.value);document.getElementById('dreamSliderVal').textContent=this.value+'%';" class="w-full accent-[#1E3A8A] cursor-pointer" />
               </div>
-
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-xs font-bold text-slate-700">Catatan / Persiapan</label>
@@ -3254,7 +2849,6 @@
                   ${inlineStylusOverlayHTML('dreamNotesInput')}
                 </div>
               </div>
-
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-xs font-bold text-slate-700">Langkah-langkah</label>
@@ -3265,7 +2859,6 @@
                   ${inlineStylusOverlayHTML('dreamStepsInput')}
                 </div>
               </div>
-
               <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="dreamFormOpen=false;editingDreamId=null;renderApp();" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Batal</button>
                 <button type="button" onclick="saveDream()" class="px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900">Simpan Target</button>
@@ -3284,35 +2877,20 @@
             </div>
             <button type="button" onclick="openNewDreamForm()" class="px-5 py-3 rounded-2xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900 shadow-sm">+ Buat Target Impian</button>
           </div>
-
           <div class="space-y-4">
             ${state.dreams.map(d => {
               const pct = Math.max(0, Math.min(100, Number(d.readiness) || 0));
               return `
                 <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
                   <h3 class="text-xl font-extrabold text-[#1E3A8A] leading-snug">${escapeHtml(d.title)}</h3>
-
                   <div class="grid grid-cols-2 gap-4">
-                    <div>
-                      <div class="text-sm text-slate-500 leading-snug">Seberapa<br/>Menantang</div>
-                      <div class="mt-1 flex items-center gap-0.5">${renderStarsDisplay(d.challengeRating)}</div>
-                    </div>
-                    <div>
-                      <div class="text-sm text-slate-500 leading-snug">Seberapa Ingin<br/>Dicapai</div>
-                      <div class="mt-1 flex items-center gap-0.5">${renderStarsDisplay(d.desireRating)}</div>
-                    </div>
+                    <div><div class="text-sm text-slate-500 leading-snug">Seberapa<br/>Menantang</div><div class="mt-1 flex items-center gap-0.5">${renderStarsDisplay(d.challengeRating)}</div></div>
+                    <div><div class="text-sm text-slate-500 leading-snug">Seberapa Ingin<br/>Dicapai</div><div class="mt-1 flex items-center gap-0.5">${renderStarsDisplay(d.desireRating)}</div></div>
                   </div>
-
                   <div class="space-y-1.5">
-                    <div class="flex items-center justify-between text-sm font-bold">
-                      <span class="text-slate-800">Persiapan</span>
-                      <span class="text-[#1E3A8A]">${pct}%</span>
-                    </div>
-                    <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div class="h-full rounded-full bg-[#1E3A8A]" style="width:${pct}%"></div>
-                    </div>
+                    <div class="flex items-center justify-between text-sm font-bold"><span class="text-slate-800">Persiapan</span><span class="text-[#1E3A8A]">${pct}%</span></div>
+                    <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden"><div class="h-full rounded-full bg-[#1E3A8A]" style="width:${pct}%"></div></div>
                   </div>
-
                   <div class="flex items-center justify-between gap-2 pt-1">
                     <div class="flex items-center gap-2">
                       <button type="button" onclick="viewDreamModal('${d.id}')" class="px-4 py-2 rounded-xl bg-blue-50/70 text-[#1E3A8A] font-bold text-sm hover:bg-blue-100">Lihat</button>
@@ -3328,9 +2906,6 @@
       `;
     }
 
-    // =========================================================================
-    // 10. MAIN RENDER DISPATCHER, GLOBAL BINDINGS & BOOT
-    // =========================================================================
     function renderApp() {
       const sbDate = document.getElementById('sidebarDate');
       if (sbDate) sbDate.textContent = formatShortDate(todayISO());
@@ -3448,7 +3023,6 @@
       saveEditHabit,
       computeTotalStreak,
       toggleMonthHabitDay,
-      downloadHabitJPG,
       openNewDreamForm,
       editDream,
       saveDream,
@@ -3493,7 +3067,7 @@
     initFirebaseSync();
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(function(err) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function(err) {
         console.log('Service Worker gagal terdaftar:', err);
       });
     }
