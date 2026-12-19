@@ -1,11 +1,11 @@
-const CACHE_NAME = 'aiko-workspace-cache-v2';
+const CACHE_NAME = 'aiko-workspace-cache-v3';
 
 const CORE_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/icon-192.png',
+  '/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -33,12 +33,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (
-    url.hostname.includes('generativelanguage.googleapis.com') ||
-    url.hostname.includes('firestore.googleapis.com') ||
-    url.hostname.includes('identitytoolkit.googleapis.com') ||
-    url.hostname.includes('securetoken.googleapis.com')
-  ) {
+  if (url.origin !== self.location.origin) {
     return;
   }
 
@@ -48,14 +43,7 @@ self.addEventListener('fetch', (event) => {
 
       return fetch(req)
         .then((networkResponse) => {
-          if (
-            networkResponse &&
-            networkResponse.status === 200 &&
-            (url.origin === self.location.origin ||
-              url.hostname.includes('cdn.tailwindcss.com') ||
-              url.hostname.includes('fonts.googleapis.com') ||
-              url.hostname.includes('fonts.gstatic.com'))
-          ) {
+          if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(req, responseClone).catch(() => {});
@@ -65,7 +53,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           if (req.mode === 'navigate') {
-            return caches.match('./index.html');
+            return caches.match('/index.html');
           }
           return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
         });
