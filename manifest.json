@@ -2,23 +2,31 @@
 "name": "Aiko Workspace — Personal Productivity",
 "short_name": "Aiko Workspace",
 "description": "Aplikasi produktivitas pribadi Aiko: To-Do List Priority, Matrix, Timeline, Notulensi (MoM), Pomodoro, Habits, dan Dream to Execute.",
-"id": "./index.html",
-"start_url": "./index.html",
-"scope": "./",
+"start_url": "/",
+"scope": "/",
 "display": "standalone",
+"orientation": "any",
 "background_color": "#f1f5f9",
 "theme_color": "#1E3A8A",
 "lang": "id",
 "icons": [
 {
-"src": "./icon-192.png",
+"src": "/icon-192.png",
 "sizes": "192x192",
-"type": "image/png"
+"type": "image/png",
+"purpose": "any"
 },
 {
-"src": "./icon-512.png",
+"src": "/icon-512.png",
 "sizes": "512x512",
-"type": "image/png"
+"type": "image/png",
+"purpose": "any"
+},
+{
+"src": "/icon-512.png",
+"sizes": "512x512",
+"type": "image/png",
+"purpose": "maskable"
 }
 ]
 }
