@@ -173,6 +173,7 @@
 
     const LOCAL_STORAGE_KEY = 'aiko_workspace_v1';
     const BACKUP_STORAGE_KEY = 'aiko_workspace_v1_backup';
+    const TABLET_SAFE_BACKUP_KEY = 'aiko_workspace_v1_safe_snapshot';
     const IDB_NAME = 'AikoWorkspaceOfflineDB';
     const IDB_STORE = 'workspace_snapshots';
     const DEVICE_ID_KEY = 'aiko_device_client_id';
@@ -193,6 +194,21 @@
 
     function isNonEmptyObject(val) {
       return Boolean(val && typeof val === 'object' && !Array.isArray(val) && Object.keys(val).length > 0);
+    }
+
+    function countMeaningfulItems(obj) {
+      if (!obj || typeof obj !== 'object') return 0;
+      const arrCount =
+        (Array.isArray(obj.tasks) ? obj.tasks.length : 0) +
+        (Array.isArray(obj.moms) ? obj.moms.length : 0) +
+        (Array.isArray(obj.shortcuts) ? obj.shortcuts.length : 0) +
+        (Array.isArray(obj.pomodoroReports) ? obj.pomodoroReports.length : 0) +
+        (Array.isArray(obj.habits) ? obj.habits.length : 0) +
+        (Array.isArray(obj.dreams) ? obj.dreams.length : 0);
+      const habitLogCount = obj.habitLogs && typeof obj.habitLogs === 'object'
+        ? Object.values(obj.habitLogs).reduce((acc, m) => acc + Object.keys(m || {}).length, 0)
+        : 0;
+      return arrCount + habitLogCount;
     }
 
     function escapeHtml(str) {
@@ -319,6 +335,13 @@
       const base = { ...getDefaultState(), ...(baseObj || {}) };
       if (!incomingObj || typeof incomingObj !== 'object') return base;
 
+      // Cegah snapshot yang lebih kosong menimpa data yang sudah berisi banyak item
+      const baseItems = countMeaningfulItems(base);
+      const incomingItems = countMeaningfulItems(incomingObj);
+      if (baseItems > 0 && incomingItems === 0) {
+        return base;
+      }
+
       return {
         ...base,
         ...incomingObj,
@@ -401,6 +424,9 @@
         const serialized = JSON.stringify(dataObj);
         localStorage.setItem(LOCAL_STORAGE_KEY, serialized);
         localStorage.setItem(BACKUP_STORAGE_KEY, serialized);
+        if (countMeaningfulItems(dataObj) > 0) {
+          localStorage.setItem(TABLET_SAFE_BACKUP_KEY, serialized);
+        }
       } catch (e) {}
       writeOfflineIdbSnapshot(dataObj);
       return true;
@@ -408,10 +434,36 @@
 
     function readLocalSafely() {
       try {
-        const raw = localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return isNonEmptyObject(parsed) ? parsed : null;
+        const rawPrimary = localStorage.getItem(LOCAL_STORAGE_KEY);
+        const rawBackup = localStorage.getItem(BACKUP_STORAGE_KEY);
+        const rawSafe = localStorage.getItem(TABLET_SAFE_BACKUP_KEY);
+
+        const candidates = [rawPrimary, rawBackup, rawSafe]
+          .map((r) => {
+            if (!r) return null;
+            try {
+              const p = JSON.parse(r);
+              return isNonEmptyObject(p) ? p : null;
+            } catch (e) {
+              return null;
+            }
+          })
+          .filter(Boolean);
+
+        if (!candidates.length) return null;
+
+        // Pilih snapshot dengan jumlah data terbanyak, lalu yang paling baru
+        candidates.sort((a, b) => {
+          const diffItems = countMeaningfulItems(b) - countMeaningfulItems(a);
+          if (diffItems !== 0) return diffItems;
+          return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+        });
+
+        let chosen = candidates[0];
+        candidates.slice(1).forEach((other) => {
+          chosen = mergePreservingLocalData(chosen, other);
+        });
+        return chosen;
       } catch (e) {
         return null;
       }
@@ -466,6 +518,11 @@
         if (showFeedback) showToast('Sedang offline — data tersimpan di perangkat ini');
         return Promise.resolve(false);
       }
+      // Jangan kirim data kosong ke Firestore jika perangkat ini tidak punya item sama sekali
+      if (countMeaningfulItems(dataObj) === 0) {
+        if (showFeedback) showToast('Data kosong tidak dikirim ke Cloud agar data perangkat lain aman');
+        return Promise.resolve(false);
+      }
       try {
         const docRef = doc(cloudDb, 'aiko_workspaces', SHARED_DOC_ID);
         return setDoc(docRef, {
@@ -503,6 +560,11 @@
       const remoteTs = Number(remote.updatedAt || 0);
       const localTs = Number(state.updatedAt || 0);
       const isFromThisDevice = remote.lastModifiedBy === CLIENT_DEVICE_ID;
+
+      // Jangan biarkan data cloud yang kosong menimpa data lokal yang sudah berisi
+      if (countMeaningfulItems(remote) === 0 && countMeaningfulItems(state) > 0) {
+        return false;
+      }
 
       if (!forceApply && isFromThisDevice && (Date.now() - lastLocalWriteAt) < 1500) return false;
       if (!forceApply && !isFromThisDevice && remoteTs <= localTs) return false;
