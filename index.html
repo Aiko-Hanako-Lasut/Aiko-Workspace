@@ -7,9 +7,7 @@
   <meta name="theme-color" content="#1E3A8A" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Font Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -38,7 +36,7 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col md:flex-row">
+<body class="min-h-screen flex flex-col md:flex-row bg-[#f1f5f9] text-[#0f172a]">
 
   <!-- Mobile Top Header -->
   <header class="no-print md:hidden sticky top-0 z-40 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
@@ -54,7 +52,7 @@
   <!-- Mobile Sidebar Overlay -->
   <div id="sidebarOverlay" onclick="toggleSidebar(false)" class="no-print hidden fixed inset-0 bg-slate-900/40 z-40 md:hidden"></div>
 
-  <!-- Sidebar (Navy Blue #1E3A8A, White & Yellow #FACC15) -->
+  <!-- Sidebar -->
   <aside id="sidebar" class="no-print fixed md:sticky top-0 left-0 z-50 h-screen w-64 bg-[#1E3A8A] text-white flex flex-col shrink-0 transition-all duration-200 -translate-x-full md:translate-x-0 shadow-xl overflow-hidden">
     <div class="p-4 flex items-center justify-between border-b border-blue-800/70">
       <div class="flex items-center gap-3 min-w-0">
@@ -68,7 +66,6 @@
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
-      <!-- 1. To-Do List Priority Group -->
       <div>
         <button type="button" onclick="toggleNavGroup('todo')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-blue-800/60 font-semibold transition">
           <span class="flex items-center gap-2.5"><span>📋</span> To-Do List Priority</span>
@@ -84,7 +81,6 @@
         </div>
       </div>
 
-      <!-- 2. Pomodoro Group -->
       <div>
         <button type="button" onclick="toggleNavGroup('pomodoro')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-blue-800/60 font-semibold transition">
           <span class="flex items-center gap-2.5"><span>⏱️</span> Pomodoro</span>
@@ -97,7 +93,6 @@
         </div>
       </div>
 
-      <!-- 3. Habits Group -->
       <div>
         <button type="button" onclick="toggleNavGroup('habits')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-blue-800/60 font-semibold transition">
           <span class="flex items-center gap-2.5"><span>📅</span> Habits</span>
@@ -110,22 +105,19 @@
         </div>
       </div>
 
-      <!-- 4. Dream to Execute -->
       <button type="button" data-view="dreams" onclick="navigate('dreams')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold transition">
         <span>✨</span> Dream to Execute
       </button>
     </nav>
 
-    <!-- Footer Status -->
     <div class="p-4 border-t border-blue-800/70 text-[11px] text-blue-200 flex items-center justify-between gap-2">
       <span id="sidebarSyncStatus" class="flex items-center gap-1.5 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> Tersimpan Offline</span>
-      <span id="sidebarDate" class="font-semibold whitespace-nowrap">19-12-2026</span>
+      <span id="sidebarDate" class="font-semibold whitespace-nowrap">20-12-2026</span>
     </div>
   </aside>
 
   <!-- Main Content -->
   <main class="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto w-full transition-all duration-200">
-    <!-- Desktop / Tablet Burger Minimize Bar -->
     <div class="no-print hidden md:flex items-center justify-between mb-4">
       <button type="button" onclick="toggleSidebar()" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#1E3A8A] hover:bg-blue-50 text-xs font-bold shadow-sm transition" title="Tampilkan / Sembunyikan Menu">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -139,7 +131,6 @@
       </div>
     </div>
 
-    <!-- Dynamic App Content -->
     <div id="appContent" class="print-area"></div>
   </main>
 
@@ -160,7 +151,7 @@
     </div>
   </div>
 
-  <!-- Random Break Prompt Modal (Pomodoro Maju / Random) -->
+  <!-- Random Break Prompt Modal -->
   <div id="breakPromptModal" class="no-print fixed inset-0 z-[95] hidden bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 text-center space-y-4">
       <div class="text-4xl">⏰</div>
@@ -180,7 +171,7 @@
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const STORAGE_KEY = 'aiko_workspace_v1';
+    const LOCAL_STORAGE_KEY = 'aiko_workspace_v1';
     const BACKUP_STORAGE_KEY = 'aiko_workspace_v1_backup';
     const IDB_NAME = 'AikoWorkspaceOfflineDB';
     const IDB_STORE = 'workspace_snapshots';
@@ -199,6 +190,19 @@
       appId: "1:926938432608:web:cc9656153bdf2d08106f05",
       measurementId: "G-6NZ12JFERT"
     };
+
+    function isNonEmptyObject(val) {
+      return Boolean(val && typeof val === 'object' && !Array.isArray(val) && Object.keys(val).length > 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function getClientDeviceId() {
       try {
@@ -230,36 +234,48 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
+    function formatDateDDMMYYYY(isoStr) {
+      if (!isoStr) return '-';
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return isoStr;
+      const [y, m, d] = parts.map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayName = DAYS_ID[dt.getDay()] || '';
+      return `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}, ${dayName}`;
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr) return '';
+      const [y, m, d] = isoStr.split('-');
+      return `${d}-${m}-${y}`;
+    }
+
+    function daysUntil(isoStr) {
+      if (!isoStr) return 999;
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const target = new Date(y, m - 1, d);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function nowHHMM() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
     function getDefaultState() {
       return {
         currentView: 'daily',
         taskCategories: ['Pribadi', 'Daftar Pekerjaan', 'HOUSE ILMU', 'Personal Branding', 'TOEFL Preparation', 'UVICS', 'Kuliah', 'Organisasi'],
-        tasks: [
-          { id: 't_img_1', title: 'Prototype PAULI DAW', category: 'Pribadi', deadline: '2026-12-20', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_2', title: 'Astra MT Program 20 Desember!!!', category: 'Daftar Pekerjaan', deadline: '2026-12-20', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_3', title: 'Buat Spreadsheet List + Analisis Guidebooknya Down : MT Program yang lagi buka , Pekerjaan di manado dan sekitarnya, Riset Industri dan jenis posisi yang bisa dilamar', category: 'Daftar Pekerjaan', deadline: '2026-12-20', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_4', title: 'Chimory FGDP & CLAP', category: 'Daftar Pekerjaan', deadline: '2026-12-20', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_5', title: 'Chimory', category: 'Daftar Pekerjaan', deadline: '2026-12-20', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_6', title: 'Admin Site Web Role Access HI', category: 'HOUSE ILMU', deadline: '2026-12-19', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_7', title: 'HRIS Prototype', category: 'HOUSE ILMU', deadline: '2026-12-19', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_8', title: 'HRIS Prototype', category: 'HOUSE ILMU', deadline: '2026-12-19', important: true, urgent: true, done: false, completedAt: '' },
-          { id: 't_img_9', title: 'Update web portofolio aiko (Magang Bank indonesia, Magang PT.Daya Adicipta Wisesa, Sertifikasi Data Analyst)', category: 'Daftar Pekerjaan', deadline: '2026-12-24', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_10', title: 'Aplikasi inventory warung mami', category: 'Pribadi', deadline: '2026-12-31', important: false, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_11', title: 'LinkedIn Post (Magang DAW, Magang BANK INDONESIA, UVICS END OF JABATAN, PORTOFOLIO IMPACT, sertifikasi data analyst))', category: 'Personal Branding', deadline: '2026-12-24', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_12', title: 'Minta maaf sir Reymon', category: 'Pribadi', deadline: '2026-12-21', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_13', title: 'PT. Gacoan MT Program', category: 'Daftar Pekerjaan', deadline: '2026-12-27', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_14', title: 'Indosat iAccelerate MT Program', category: 'Daftar Pekerjaan', deadline: '2026-12-27', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_15', title: 'Mengumpulkan Materi Belajar & App Flow Belajar', category: 'TOEFL Preparation', deadline: '2026-12-21', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_16', title: 'Tanya kepastian tanggal ujian perkiraan', category: 'TOEFL Preparation', deadline: '2026-12-21', important: false, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_17', title: 'Tablet & Phone Environment + Flow Belajar Plan', category: 'TOEFL Preparation', deadline: '2026-12-21', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_18', title: 'Timeline Tracker', category: 'TOEFL Preparation', deadline: '2026-12-21', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_19', title: 'Google Form Alumni Research', category: 'UVICS', deadline: '2026-12-22', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_20', title: 'ADART Alumni Community Concept', category: 'UVICS', deadline: '2026-12-22', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_21', title: 'ADART Alumni Community Concept', category: 'UVICS', deadline: '2026-12-22', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_22', title: 'ADART Alumni Community Concept', category: 'UVICS', deadline: '2026-12-22', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_23', title: 'Guidebook Tech + Web Dev', category: 'HOUSE ILMU', deadline: '2026-12-21', important: true, urgent: false, done: false, completedAt: '' },
-          { id: 't_img_24', title: 'Edit gambar untuk ig post (Aiko Wrapped 2026, UVICS, PT.DAW, PILMAPRES)', category: 'Personal Branding', deadline: '2026-12-19', important: true, urgent: false, done: true, completedAt: '2026-12-19' }
-        ],
+        tasks: [],
         moms: [],
         shortcuts: [],
         pomodoroReports: [],
@@ -271,15 +287,68 @@
       };
     }
 
-    function safeReadLocalJson(key) {
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' ? parsed : null;
-      } catch (e) {
-        return null;
-      }
+    function mergeHabitLogsDeep(baseLogs, incomingLogs) {
+      const out = {};
+      const allHabitIds = new Set([
+        ...Object.keys(isNonEmptyObject(baseLogs) ? baseLogs : {}),
+        ...Object.keys(isNonEmptyObject(incomingLogs) ? incomingLogs : {})
+      ]);
+      allHabitIds.forEach((hId) => {
+        const bDates = (baseLogs && baseLogs[hId]) || {};
+        const iDates = (incomingLogs && incomingLogs[hId]) || {};
+        const mergedDates = { ...bDates };
+        Object.entries(iDates).forEach(([dKey, iVal]) => {
+          const bVal = bDates[dKey];
+          const iHasSel = Array.isArray(iVal && iVal.selections) && iVal.selections.length > 0;
+          const bHasSel = Array.isArray(bVal && bVal.selections) && bVal.selections.length > 0;
+          const iNote = (iVal && iVal.note) || '';
+          const bNote = (bVal && bVal.note) || '';
+          if (iHasSel || iNote || !bVal) {
+            mergedDates[dKey] = {
+              selections: iHasSel ? iVal.selections : (bHasSel ? bVal.selections : []),
+              note: iNote || bNote
+            };
+          }
+        });
+        out[hId] = mergedDates;
+      });
+      return out;
+    }
+
+    function mergePreservingLocalData(baseObj, incomingObj) {
+      const base = { ...getDefaultState(), ...(baseObj || {}) };
+      if (!incomingObj || typeof incomingObj !== 'object') return base;
+
+      return {
+        ...base,
+        ...incomingObj,
+        taskCategories: Array.isArray(incomingObj.taskCategories) && incomingObj.taskCategories.length
+          ? incomingObj.taskCategories
+          : base.taskCategories,
+        tasks: Array.isArray(incomingObj.tasks) && incomingObj.tasks.length
+          ? incomingObj.tasks
+          : (Array.isArray(base.tasks) ? base.tasks : []),
+        moms: Array.isArray(incomingObj.moms) && incomingObj.moms.length
+          ? incomingObj.moms
+          : (Array.isArray(base.moms) ? base.moms : []),
+        shortcuts: Array.isArray(incomingObj.shortcuts) && incomingObj.shortcuts.length
+          ? incomingObj.shortcuts
+          : (Array.isArray(base.shortcuts) ? base.shortcuts : []),
+        pomodoroReports: Array.isArray(incomingObj.pomodoroReports) && incomingObj.pomodoroReports.length
+          ? incomingObj.pomodoroReports
+          : (Array.isArray(base.pomodoroReports) ? base.pomodoroReports : []),
+        habitCategories: Array.isArray(incomingObj.habitCategories) && incomingObj.habitCategories.length
+          ? incomingObj.habitCategories
+          : base.habitCategories,
+        habits: Array.isArray(incomingObj.habits) && incomingObj.habits.length
+          ? incomingObj.habits
+          : (Array.isArray(base.habits) ? base.habits : []),
+        habitLogs: mergeHabitLogsDeep(base.habitLogs, incomingObj.habitLogs),
+        dreams: Array.isArray(incomingObj.dreams) && incomingObj.dreams.length
+          ? incomingObj.dreams
+          : (Array.isArray(base.dreams) ? base.dreams : []),
+        updatedAt: Math.max(Number(base.updatedAt || 0), Number(incomingObj.updatedAt || 0))
+      };
     }
 
     function openOfflineIdb() {
@@ -326,79 +395,43 @@
       });
     }
 
-    function isNonEmptyObject(val) {
-      return Boolean(val && typeof val === 'object' && !Array.isArray(val) && Object.keys(val).length > 0);
-    }
-
-    function mergePreservingLocalData(baseObj, incomingObj) {
-      const base = { ...getDefaultState(), ...(baseObj || {}) };
-      if (!incomingObj || typeof incomingObj !== 'object') return base;
-
-      return {
-        ...base,
-        ...incomingObj,
-        taskCategories: Array.isArray(incomingObj.taskCategories) && incomingObj.taskCategories.length
-          ? incomingObj.taskCategories
-          : base.taskCategories,
-        tasks: Array.isArray(incomingObj.tasks) && incomingObj.tasks.length
-          ? incomingObj.tasks
-          : (Array.isArray(base.tasks) ? base.tasks : []),
-        moms: Array.isArray(incomingObj.moms) && incomingObj.moms.length
-          ? incomingObj.moms
-          : (Array.isArray(base.moms) ? base.moms : []),
-        shortcuts: Array.isArray(incomingObj.shortcuts) && incomingObj.shortcuts.length
-          ? incomingObj.shortcuts
-          : (Array.isArray(base.shortcuts) ? base.shortcuts : []),
-        pomodoroReports: Array.isArray(incomingObj.pomodoroReports) && incomingObj.pomodoroReports.length
-          ? incomingObj.pomodoroReports
-          : (Array.isArray(base.pomodoroReports) ? base.pomodoroReports : []),
-        habitCategories: Array.isArray(incomingObj.habitCategories) && incomingObj.habitCategories.length
-          ? incomingObj.habitCategories
-          : base.habitCategories,
-        habits: Array.isArray(incomingObj.habits) && incomingObj.habits.length
-          ? incomingObj.habits
-          : (Array.isArray(base.habits) ? base.habits : []),
-        habitLogs: isNonEmptyObject(incomingObj.habitLogs)
-          ? { ...(isNonEmptyObject(base.habitLogs) ? base.habitLogs : {}), ...incomingObj.habitLogs }
-          : (isNonEmptyObject(base.habitLogs) ? base.habitLogs : {}),
-        dreams: Array.isArray(incomingObj.dreams) && incomingObj.dreams.length
-          ? incomingObj.dreams
-          : (Array.isArray(base.dreams) ? base.dreams : []),
-        updatedAt: Math.max(Number(base.updatedAt || 0), Number(incomingObj.updatedAt || 0))
-      };
-    }
-
     function writeLocalSafely(dataObj) {
-      const cleanPayload = { ...dataObj };
+      if (!isNonEmptyObject(dataObj)) return false;
       try {
-        const serialized = JSON.stringify(cleanPayload);
-        localStorage.setItem(STORAGE_KEY, serialized);
+        const serialized = JSON.stringify(dataObj);
+        localStorage.setItem(LOCAL_STORAGE_KEY, serialized);
         localStorage.setItem(BACKUP_STORAGE_KEY, serialized);
       } catch (e) {}
-      writeOfflineIdbSnapshot(cleanPayload);
+      writeOfflineIdbSnapshot(dataObj);
+      return true;
+    }
+
+    function readLocalSafely() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return isNonEmptyObject(parsed) ? parsed : null;
+      } catch (e) {
+        return null;
+      }
     }
 
     function loadState() {
-      const primary = safeReadLocalJson(STORAGE_KEY);
-      const backup = safeReadLocalJson(BACKUP_STORAGE_KEY);
+      const primary = readLocalSafely();
       const defaults = getDefaultState();
-
-      if (!primary && !backup) return defaults;
-
-      const pTs = Number((primary && primary.updatedAt) || 0);
-      const bTs = Number((backup && backup.updatedAt) || 0);
-      const newest = pTs >= bTs ? primary : backup;
-      const older = pTs >= bTs ? backup : primary;
-
-      return mergePreservingLocalData(older || defaults, newest);
+      if (!primary) return defaults;
+      return mergePreservingLocalData(defaults, primary);
     }
+
+    let state = loadState();
 
     async function hydrateFromIndexedDbIfNewer() {
       const idbSnap = await readOfflineIdbSnapshot();
       if (!idbSnap || typeof idbSnap !== 'object') return;
       const idbTs = Number(idbSnap.updatedAt || 0);
       const curTs = Number(state.updatedAt || 0);
-      if (idbTs > curTs || (!safeReadLocalJson(STORAGE_KEY) && idbTs > 0)) {
+      if (idbTs > curTs) {
         state = mergePreservingLocalData(state, idbSnap);
         writeLocalSafely(state);
         renderApp();
@@ -446,9 +479,7 @@
           return true;
         }).catch((err) => {
           const code = (err && err.code) || '';
-          cloudErrorLabel = code === 'permission-denied'
-            ? 'Firestore Ditolak (Cek Rules)'
-            : 'Gagal Sync Cloud';
+          cloudErrorLabel = code === 'permission-denied' ? 'Firestore Ditolak (Cek Rules)' : 'Gagal Sync Cloud';
           updateSyncIndicators(cloudErrorLabel);
           if (showFeedback) showToast(cloudErrorLabel);
           return false;
@@ -569,27 +600,18 @@
             },
             (err) => {
               const code = (err && err.code) || '';
-              cloudErrorLabel = code === 'permission-denied'
-                ? 'Firestore Ditolak (Cek Rules)'
-                : 'Koneksi Cloud Terputus';
+              cloudErrorLabel = code === 'permission-denied' ? 'Firestore Ditolak (Cek Rules)' : 'Koneksi Cloud Terputus';
               updateSyncIndicators(cloudErrorLabel);
             }
           );
         };
 
-        onAuthStateChanged(auth, () => {
-          attachRealtimeListener();
-        });
-
-        signInAnonymously(auth)
-          .then(() => attachRealtimeListener())
-          .catch(() => attachRealtimeListener());
+        onAuthStateChanged(auth, () => attachRealtimeListener());
+        signInAnonymously(auth).then(() => attachRealtimeListener()).catch(() => attachRealtimeListener());
       } catch (e) {
         updateSyncIndicators('Offline Ready • Auto-Save LocalStorage');
       }
     }
-
-    let state = loadState();
 
     let sidebarMinimizedDesktop = false;
     let draggedTaskId = null;
@@ -618,9 +640,10 @@
       phase: 'study',
       running: false,
       seconds: 25 * 60,
+      baseSeconds: 25 * 60,
+      startedAtMs: 0,
       interval: null,
       phaseStartTime: '',
-      phaseStartSeconds: 0,
       nextRandomAlarmSec: (30 + Math.floor(Math.random() * 61)) * 60,
       logs: [],
       studyNotes: [],
@@ -628,52 +651,6 @@
       step: 'timer',
       draftReport: null
     };
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function formatDateDDMMYYYY(isoStr) {
-      if (!isoStr) return '-';
-      const parts = isoStr.split('-');
-      if (parts.length !== 3) return isoStr;
-      const [y, m, d] = parts.map(Number);
-      const dt = new Date(y, m - 1, d);
-      const dayName = DAYS_ID[dt.getDay()] || '';
-      return `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}, ${dayName}`;
-    }
-
-    function formatShortDate(isoStr) {
-      if (!isoStr) return '';
-      const [y, m, d] = isoStr.split('-');
-      return `${d}-${m}-${y}`;
-    }
-
-    function daysUntil(isoStr) {
-      if (!isoStr) return 999;
-      const [y, m, d] = isoStr.split('-').map(Number);
-      const target = new Date(y, m - 1, d);
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      return Math.round((target - today) / (1000 * 60 * 60 * 24));
-    }
-
-    function nowHHMM() {
-      const d = new Date();
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    }
-
-    function formatClock(sec) {
-      const s = Math.max(0, Math.floor(sec));
-      const m = Math.floor(s / 60);
-      const rem = s % 60;
-      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -799,7 +776,7 @@
           </div>
         `,
         `
-          <button type="button" onclick="saveGeminiApiKey('${pendingFieldId || ''}', false)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Lanjutkan Tanpa Key</button>
+          <button type="button" onclick="saveGeminiApiKey('${pendingFieldId || ''}', false)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Tutup</button>
           <button type="button" onclick="saveGeminiApiKey('${pendingFieldId || ''}', true)" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan Key</button>
         `
       );
@@ -816,7 +793,7 @@
         showToast(val ? 'Gemini API Key tersimpan!' : 'API Key dikosongkan');
       }
       closeDetailModal();
-      if (pendingFieldId) {
+      if (pendingFieldId && shouldSave) {
         convertInlineStylusToText(pendingFieldId, true);
       }
     }
@@ -960,7 +937,12 @@
       }
 
       const apiKey = getGeminiApiKey();
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      if (!apiKey && !skipKeyPrompt) {
+        openApiKeyModal(fieldId);
+        return;
+      }
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       if (btn) {
         btn.disabled = true;
@@ -999,8 +981,7 @@
         if (wrap) wrap.classList.add('hidden');
         showToast('Tulisan berhasil dikonversi ke teks!');
       } catch (e) {
-        if (!skipKeyPrompt) openApiKeyModal(fieldId);
-        else showToast('Gagal mengonversi tulisan. Cek koneksi atau API Key.');
+        showToast('Gagal konversi — cek kembali Gemini API Key atau koneksi.');
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -1047,123 +1028,6 @@
       showToast('Tugas dihapus');
     }
 
-    function openEditTaskModal(id) {
-      const t = state.tasks.find(x => x.id === id);
-      if (!t) return;
-      openDetailModal(
-        'Edit Tugas',
-        `
-          <div class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Nama Tugas</label>
-              <input id="editTaskTitleInput" type="text" value="${escapeHtml(t.title)}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
-                <select id="editTaskCatSelect" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white">
-                  ${state.taskCategories.map(c => `<option value="${escapeHtml(c)}" ${t.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Atur Deadline</label>
-                <input id="editTaskDeadlineInput" type="date" value="${escapeHtml(t.deadline || todayISO())}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white" />
-              </div>
-            </div>
-            <div class="flex items-center gap-5 text-sm font-semibold text-slate-700 pt-1">
-              <label class="inline-flex items-center gap-2 cursor-pointer">
-                <input id="editTaskImportantInput" type="checkbox" ${t.important ? 'checked' : ''} class="w-4 h-4 accent-[#1E3A8A]" />
-                <span>Penting</span>
-              </label>
-              <label class="inline-flex items-center gap-2 cursor-pointer">
-                <input id="editTaskUrgentInput" type="checkbox" ${t.urgent ? 'checked' : ''} class="w-4 h-4 accent-[#1E3A8A]" />
-                <span>Mendesak</span>
-              </label>
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditTask('${t.id}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan Perubahan</button>
-        `
-      );
-    }
-
-    function saveEditTask(id) {
-      const t = state.tasks.find(x => x.id === id);
-      if (!t) return;
-      const title = document.getElementById('editTaskTitleInput').value.trim();
-      if (!title) { showToast('Nama Tugas tidak boleh kosong!'); return; }
-      t.title = title;
-      t.category = document.getElementById('editTaskCatSelect').value;
-      t.deadline = document.getElementById('editTaskDeadlineInput').value || todayISO();
-      t.important = document.getElementById('editTaskImportantInput').checked;
-      t.urgent = document.getElementById('editTaskUrgentInput').checked;
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast('Tugas berhasil diperbarui!');
-    }
-
-    function addTaskCategory() {
-      const inp = document.getElementById('newTaskCatInput');
-      const val = inp ? inp.value.trim() : '';
-      if (!val) return;
-      if (!state.taskCategories.includes(val)) {
-        state.taskCategories.push(val);
-        saveState();
-      }
-      renderApp();
-      showToast(`Kategori "${val}" ditambahkan`);
-    }
-
-    function openEditTaskCategoryModal(oldCat) {
-      openDetailModal(
-        'Edit Kategori Tugas',
-        `
-          <div class="space-y-3">
-            <label class="block text-xs font-bold text-slate-700">Nama Kategori</label>
-            <input id="editTaskCatInput" type="text" value="${escapeHtml(oldCat)}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditTaskCategory('${escapeHtml(oldCat)}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan</button>
-        `
-      );
-    }
-
-    function saveEditTaskCategory(oldCat) {
-      const inp = document.getElementById('editTaskCatInput');
-      const nextCat = inp ? inp.value.trim() : '';
-      if (!nextCat) { showToast('Nama kategori tidak boleh kosong!'); return; }
-      const idx = state.taskCategories.indexOf(oldCat);
-      if (idx !== -1) {
-        if (state.taskCategories.includes(nextCat) && nextCat !== oldCat) state.taskCategories.splice(idx, 1);
-        else state.taskCategories[idx] = nextCat;
-      }
-      state.tasks.forEach(t => { if (t.category === oldCat) t.category = nextCat; });
-      state.shortcuts.forEach(s => { if (s.category === oldCat) s.category = nextCat; });
-      state.moms.forEach(m => { if (m.todoCategory === oldCat) m.todoCategory = nextCat; });
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast(`Kategori diperbarui menjadi "${nextCat}"`);
-    }
-
-    function deleteTaskCategory(catName) {
-      if (state.taskCategories.length <= 1) { showToast('Minimal harus ada 1 kategori tugas.'); return; }
-      const remaining = state.taskCategories.filter(c => c !== catName);
-      const fallbackCat = remaining[0];
-      state.taskCategories = remaining;
-      state.tasks.forEach(t => { if (t.category === catName) t.category = fallbackCat; });
-      state.shortcuts.forEach(s => { if (s.category === catName) s.category = fallbackCat; });
-      state.moms.forEach(m => { if (m.todoCategory === catName) m.todoCategory = fallbackCat; });
-      saveState();
-      renderApp();
-      showToast(`Kategori "${catName}" dihapus`);
-    }
-
     function addNewTask() {
       const titleEl = document.getElementById('taskTitleInput');
       const title = titleEl ? titleEl.value.trim() : '';
@@ -1205,32 +1069,31 @@
         <div class="space-y-6">
           <div>
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Daftar Harian</h2>
-            <p class="text-sm text-slate-500">Centang kotak checklist untuk memindahkan tugas ke Tugas Selesai, dan gunakan Batalkan atau Hapus jika perlu.</p>
+            <p class="text-sm text-slate-500">Fokuskan perhatian pada tugas Hari H / H-1 deadline, pantau antrean, dan cek tugas selesai.</p>
           </div>
-          <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-red-200 space-y-3">
+          <section class="bg-white rounded-2xl p-5 shadow-sm border border-red-200 space-y-3">
             <h3 class="font-extrabold text-red-600 text-base">Selesaikan Sekarang!!! (Hari H / H-1 Deadline)</h3>
             <div class="space-y-2">${nowUrgent.length ? nowUrgent.map(renderItem).join('') : `<p class="text-xs text-slate-400">Tidak ada tugas H-1 atau Hari H deadline.</p>`}</div>
           </section>
-          <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+          <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
             <h3 class="font-extrabold text-[#1E3A8A] text-base">Tugas yang Sedang Menanti (H-3 atau lebih)</h3>
             <div class="space-y-2">${waiting.length ? waiting.map(renderItem).join('') : `<p class="text-xs text-slate-400">Belum ada tugas menanti.</p>`}</div>
           </section>
-          <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
-            <h3 class="font-extrabold text-emerald-700 text-base">Tugas Selesai (${completed.length})</h3>
-            <div class="space-y-2.5">
+          <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+            <h3 class="font-extrabold text-emerald-700 text-base">Tugas Selesai</h3>
+            <div class="space-y-2">
               ${completed.length ? completed.map(t => `
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                  <div class="min-w-0 space-y-0.5">
-                    <div class="font-bold text-slate-800 text-xs sm:text-sm break-words">${escapeHtml(t.title)}</div>
-                    <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span class="font-semibold text-slate-600">${escapeHtml(t.category)}</span>
-                      <span>•</span>
-                      <span class="text-emerald-700 font-semibold">Selesai: ${formatDateDDMMYYYY(t.completedAt || todayISO())}</span>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-2.5">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-bold text-slate-800 text-sm">${escapeHtml(t.title)}</div>
+                      <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(t.category)}</div>
                     </div>
+                    <div class="text-xs font-semibold text-emerald-700 shrink-0">${formatDateDDMMYYYY(t.completedAt || todayISO())}</div>
                   </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" onclick="toggleTaskDone('${t.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1E3A8A] font-bold text-xs hover:bg-blue-100">Batalkan</button>
-                    <button type="button" onclick="deleteTask('${t.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100">Hapus</button>
+                  <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-200/70">
+                    <button type="button" onclick="toggleTaskDone('${t.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] text-xs font-bold hover:bg-blue-100">Batalkan</button>
+                    <button type="button" onclick="deleteTask('${t.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
                   </div>
                 </div>
               `).join('') : `<p class="text-xs text-slate-400">Belum ada tugas selesai.</p>`}
@@ -1246,13 +1109,11 @@
         items: state.tasks.filter(t => !t.done && t.category === cat)
       })).filter(g => g.items.length > 0);
 
-      const completedTasks = state.tasks.filter(t => t.done);
-
       return `
         <div class="space-y-6">
           <div>
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Kelola Data Tugas</h2>
-            <p class="text-sm text-slate-500">Tambah tugas baru, centang kotak checklist untuk menandai selesai, lalu kelola tugas aktif maupun tugas selesai.</p>
+            <p class="text-sm text-slate-500">Tambah tugas baru, centang kotak checklist untuk menandai selesai, lalu kelola tugas aktif.</p>
           </div>
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1283,18 +1144,6 @@
                 <button type="button" onclick="addTaskCategory()" class="px-4 py-2.5 rounded-xl bg-blue-50 text-[#1E3A8A] border border-blue-200 font-bold text-xs shrink-0">+ Kat</button>
               </div>
             </div>
-            <div class="pt-2 border-t border-slate-100 space-y-2">
-              <div class="text-xs font-bold text-slate-600">Daftar Kategori Tugas:</div>
-              <div class="flex flex-wrap gap-2">
-                ${state.taskCategories.map(c => `
-                  <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
-                    <span>${escapeHtml(c)}</span>
-                    <button type="button" onclick="openEditTaskCategoryModal('${escapeHtml(c)}')" class="px-2 py-0.5 rounded bg-blue-50 text-[#1E3A8A] font-bold hover:bg-blue-100">Edit</button>
-                    ${state.taskCategories.length > 1 ? `<button type="button" onclick="deleteTaskCategory('${escapeHtml(c)}')" class="px-2 py-0.5 rounded bg-red-50 text-red-600 font-bold hover:bg-red-100">Hapus</button>` : ''}
-                  </div>
-                `).join('')}
-              </div>
-            </div>
             <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
               <div class="flex items-center gap-5 text-sm font-semibold text-slate-700">
                 <label class="inline-flex items-center gap-2 cursor-pointer"><input id="taskImportantInput" type="checkbox" class="w-4 h-4 accent-[#1E3A8A]" /><span>Penting</span></label>
@@ -1315,43 +1164,30 @@
                         <input type="checkbox" aria-label="Tandai selesai ${escapeHtml(t.title)}" onchange="toggleTaskDone('${t.id}')" class="w-4 h-4 accent-[#1E3A8A] cursor-pointer shrink-0" />
                         <div>
                           <div class="font-bold text-slate-800 text-sm">${escapeHtml(t.title)}</div>
-                          <div class="text-xs text-slate-500 flex flex-wrap gap-2 mt-0.5">
-                            <span>${escapeHtml(t.category)} • ${formatDateDDMMYYYY(t.deadline)}</span>
-                            ${t.important ? '<span class="px-2 rounded bg-blue-100 text-[#1E3A8A] font-semibold text-[11px]">Penting</span>' : ''}
-                            ${t.urgent ? '<span class="px-2 rounded bg-yellow-200 text-amber-900 font-semibold text-[11px]">Mendesak</span>' : ''}
-                          </div>
+                          <div class="text-xs text-slate-500">${escapeHtml(t.category)} • ${formatDateDDMMYYYY(t.deadline)}</div>
                         </div>
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="openEditTaskModal('${t.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] text-xs font-bold hover:bg-blue-100">Edit</button>
-                        <button type="button" onclick="deleteTask('${t.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
-                      </div>
+                      <button type="button" onclick="deleteTask('${t.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
                     </div>
                   `).join('')}
                 </div>
               </section>
             `).join('') : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-400 border border-slate-200">Belum ada tugas aktif.</div>`}
           </div>
-
-          <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-            <h3 class="font-extrabold text-emerald-700 text-sm uppercase tracking-wide">Tugas Selesai (${completedTasks.length})</h3>
-            <div class="space-y-2">
-              ${completedTasks.length ? completedTasks.map(t => `
-                <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <div class="min-w-0">
-                    <div class="font-bold text-slate-700 text-sm line-through">${escapeHtml(t.title)}</div>
-                    <div class="text-xs text-slate-500">${escapeHtml(t.category)} • Selesai: ${formatDateDDMMYYYY(t.completedAt || todayISO())}</div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="toggleTaskDone('${t.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] text-xs font-bold hover:bg-blue-100">Batalkan</button>
-                    <button type="button" onclick="deleteTask('${t.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
-                  </div>
-                </div>
-              `).join('') : `<p class="text-xs text-slate-400">Belum ada tugas selesai.</p>`}
-            </div>
-          </section>
         </div>
       `;
+    }
+
+    function addTaskCategory() {
+      const inp = document.getElementById('newTaskCatInput');
+      const val = inp ? inp.value.trim() : '';
+      if (!val) return;
+      if (!state.taskCategories.includes(val)) {
+        state.taskCategories.push(val);
+        saveState();
+      }
+      renderApp();
+      showToast(`Kategori "${val}" ditambahkan`);
     }
 
     function handleMatrixDragStart(e, id) {
@@ -1384,7 +1220,7 @@
         <div class="space-y-5">
           <div>
             <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Matrix Priority (Drag &amp; Drop)</h2>
-            <p class="text-sm text-slate-500">Seret kartu tugas ke kuadran lain untuk mengubah status Penting &amp; Mendesak, lalu centang kotak checklist untuk menandai selesai.</p>
+            <p class="text-sm text-slate-500">Seret kartu tugas ke kuadran lain untuk mengubah status Penting &amp; Mendesak.</p>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             ${quads.map(q => {
@@ -1409,40 +1245,6 @@
           </div>
         </div>
       `;
-    }
-
-    function openEditTimelineDateModal(taskId) {
-      const t = state.tasks.find(x => x.id === taskId);
-      if (!t) return;
-      openDetailModal(
-        'Edit Tanggal Deadline',
-        `
-          <div class="space-y-3">
-            <div class="text-xs font-semibold text-slate-500">Tugas: <strong class="text-slate-800">${escapeHtml(t.title)}</strong></div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Deadline Baru</label>
-              <input id="editTimelineDateInput" type="date" value="${escapeHtml(t.deadline || todayISO())}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white" />
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditTimelineDate('${taskId}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan Tanggal</button>
-        `
-      );
-    }
-
-    function saveEditTimelineDate(taskId) {
-      const t = state.tasks.find(x => x.id === taskId);
-      if (!t) return;
-      const inp = document.getElementById('editTimelineDateInput');
-      const nextDate = inp ? inp.value : '';
-      if (!nextDate) { showToast('Pilih tanggal deadline dulu ya!'); return; }
-      t.deadline = nextDate;
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast('Tanggal deadline diperbarui!');
     }
 
     function renderTimelineView() {
@@ -1470,8 +1272,7 @@
                         <tr class="border-b border-slate-200 text-slate-500">
                           <th class="py-2 pr-3 font-bold">Tugas</th>
                           <th class="py-2 px-3 font-bold">Tanggal Deadline</th>
-                          <th class="py-2 px-3 font-bold">Priority Status</th>
-                          <th class="py-2 pl-3 font-bold text-right">Aksi</th>
+                          <th class="py-2 pl-3 font-bold">Priority Status</th>
                         </tr>
                       </thead>
                       <tbody class="divide-y divide-slate-100">
@@ -1483,8 +1284,7 @@
                             <tr>
                               <td class="py-2.5 pr-3 font-semibold text-slate-800">${escapeHtml(t.title)}</td>
                               <td class="py-2.5 px-3 text-slate-700">${formatDateDDMMYYYY(t.deadline)}</td>
-                              <td class="py-2.5 px-3 font-bold ${isRed ? 'text-red-600' : 'text-[#1E3A8A]'}">${statusLabel}</td>
-                              <td class="py-2.5 pl-3 text-right"><button type="button" onclick="openEditTimelineDateModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] font-bold hover:bg-blue-100">Edit</button></td>
+                              <td class="py-2.5 pl-3 font-bold ${isRed ? 'text-red-600' : 'text-[#1E3A8A]'}">${statusLabel}</td>
                             </tr>
                           `;
                         }).join('')}
@@ -1497,6 +1297,32 @@
           </div>
         </div>
       `;
+    }
+
+    function syncMomDraftFromDom() {
+      const typeEl = document.getElementById('momTypeInput');
+      const titleEl = document.getElementById('momTitleInput');
+      const dateEl = document.getElementById('momDateInput');
+      const agendaEl = document.getElementById('momAgendaInput');
+      const discEl = document.getElementById('momDiscussionInput');
+      const decEl = document.getElementById('momDecisionInput');
+      const todoEl = document.getElementById('momTodoInput');
+      const todoCatEl = document.getElementById('momTodoCatInput');
+      const todoDateEl = document.getElementById('momTodoDateInput');
+      const todoImpEl = document.getElementById('momTodoImpInput');
+      const todoUrgEl = document.getElementById('momTodoUrgInput');
+
+      if (typeEl) momDraft.type = typeEl.value;
+      if (titleEl) momDraft.title = titleEl.value;
+      if (dateEl) momDraft.date = dateEl.value;
+      if (agendaEl) momDraft.agenda = agendaEl.value;
+      if (discEl) momDraft.discussion = discEl.value;
+      if (decEl) momDraft.decision = decEl.value;
+      if (todoEl) momDraft.todoTitle = todoEl.value;
+      if (todoCatEl) momDraft.todoCategory = todoCatEl.value;
+      if (todoDateEl) momDraft.todoDeadline = todoDateEl.value;
+      if (todoImpEl) momDraft.todoImportant = todoImpEl.checked;
+      if (todoUrgEl) momDraft.todoUrgent = todoUrgEl.checked;
     }
 
     function openNewMomForm() {
@@ -1529,8 +1355,12 @@
     }
 
     function saveMom() {
-      if (!momDraft.title.trim()) { showToast('Isi Judul Notulensi dulu ya!'); return; }
-      const payload = { ...momDraft };
+      syncMomDraftFromDom();
+      if (!String(momDraft.title || '').trim()) {
+        showToast('Isi Judul Notulensi dulu ya!');
+        return;
+      }
+      const payload = { ...momDraft, title: momDraft.title.trim() };
       if (editingMomId) {
         const idx = state.moms.findIndex(x => x.id === editingMomId);
         if (idx !== -1) state.moms[idx] = { ...state.moms[idx], ...payload };
@@ -1593,18 +1423,18 @@
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Notulen</label>
-                  <select onchange="momDraft.type=this.value" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+                  <select id="momTypeInput" onchange="momDraft.type=this.value" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
                     <option ${momDraft.type==='Meeting Organisasi/Kerja'?'selected':''}>Meeting Organisasi/Kerja</option>
                     <option ${momDraft.type==='Personal Notulensi'?'selected':''}>Personal Notulensi</option>
                   </select>
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">Judul Notulensi</label>
-                  <input type="text" value="${escapeHtml(momDraft.title)}" oninput="momDraft.title=this.value" placeholder="Judul rapat / catatan..." class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+                  <input id="momTitleInput" type="text" value="${escapeHtml(momDraft.title)}" oninput="momDraft.title=this.value" placeholder="Judul rapat / catatan..." class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Rapat / Notulen</label>
-                  <input type="date" value="${momDraft.date}" onchange="momDraft.date=this.value" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" />
+                  <input id="momDateInput" type="date" value="${momDraft.date}" onchange="momDraft.date=this.value" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" />
                 </div>
               </div>
               <div>
@@ -1647,14 +1477,14 @@
                     <input id="momTodoInput" type="text" value="${escapeHtml(momDraft.todoTitle)}" oninput="momDraft.todoTitle=this.value" placeholder="Nama tugas..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
                     ${inlineStylusOverlayHTML('momTodoInput')}
                   </div>
-                  <select onchange="momDraft.todoCategory=this.value" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                  <select id="momTodoCatInput" onchange="momDraft.todoCategory=this.value" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
                     ${state.taskCategories.map(c => `<option value="${escapeHtml(c)}" ${momDraft.todoCategory===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
                   </select>
-                  <input type="date" value="${momDraft.todoDeadline}" onchange="momDraft.todoDeadline=this.value" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+                  <input id="momTodoDateInput" type="date" value="${momDraft.todoDeadline}" onchange="momDraft.todoDeadline=this.value" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
                 </div>
                 <div class="flex gap-4 text-xs font-semibold text-slate-700">
-                  <label class="inline-flex items-center gap-1.5"><input type="checkbox" ${momDraft.todoImportant?'checked':''} onchange="momDraft.todoImportant=this.checked" /> Penting</label>
-                  <label class="inline-flex items-center gap-1.5"><input type="checkbox" ${momDraft.todoUrgent?'checked':''} onchange="momDraft.todoUrgent=this.checked" /> Mendesak</label>
+                  <label class="inline-flex items-center gap-1.5"><input id="momTodoImpInput" type="checkbox" ${momDraft.todoImportant?'checked':''} onchange="momDraft.todoImportant=this.checked" /> Penting</label>
+                  <label class="inline-flex items-center gap-1.5"><input id="momTodoUrgInput" type="checkbox" ${momDraft.todoUrgent?'checked':''} onchange="momDraft.todoUrgent=this.checked" /> Mendesak</label>
                 </div>
               </div>
               <div class="flex justify-end gap-2">
@@ -1703,53 +1533,6 @@
       saveState();
       renderApp();
       showToast('Shortcut ditambahkan!');
-    }
-
-    function openEditShortcutModal(id) {
-      const s = state.shortcuts.find(x => x.id === id);
-      if (!s) return;
-      openDetailModal(
-        'Edit Shortcut Link',
-        `
-          <div class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
-              <select id="editScCat" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
-                ${state.taskCategories.map(c => `<option value="${escapeHtml(c)}" ${s.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Nama Shortcut</label>
-              <input id="editScName" type="text" value="${escapeHtml(s.name)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Link</label>
-              <input id="editScLink" type="text" value="${escapeHtml(s.link)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditShortcutItem('${id}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan</button>
-        `
-      );
-    }
-
-    function saveEditShortcutItem(id) {
-      const s = state.shortcuts.find(x => x.id === id);
-      if (!s) return;
-      const cat = document.getElementById('editScCat').value;
-      const name = document.getElementById('editScName').value.trim();
-      let link = document.getElementById('editScLink').value.trim();
-      if (!name || !link) { showToast('Nama Shortcut dan Link tidak boleh kosong!'); return; }
-      if (!/^https?:\/\//i.test(link)) link = 'https://' + link;
-      s.category = cat;
-      s.name = name;
-      s.link = link;
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast('Shortcut diperbarui!');
     }
 
     function deleteShortcutItem(id) {
@@ -1804,10 +1587,7 @@
                           <tr>
                             <td class="py-2.5 pr-3 font-bold text-slate-800">${escapeHtml(s.name)}</td>
                             <td class="py-2.5 px-3"><a href="${escapeHtml(s.link)}" target="_blank" rel="noopener noreferrer" class="text-[#1E3A8A] underline break-all">${escapeHtml(s.link)}</a></td>
-                            <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
-                              <button type="button" onclick="openEditShortcutModal('${s.id}')" class="px-2.5 py-1 rounded bg-blue-50 text-[#1E3A8A] font-bold hover:bg-blue-100">Edit</button>
-                              <button type="button" onclick="deleteShortcutItem('${s.id}')" class="px-2.5 py-1 rounded bg-red-50 text-red-600 font-bold hover:bg-red-100">Hapus</button>
-                            </td>
+                            <td class="py-2.5 pl-3 text-right"><button type="button" onclick="deleteShortcutItem('${s.id}')" class="px-2.5 py-1 rounded bg-red-50 text-red-600 font-bold hover:bg-red-100">Hapus</button></td>
                           </tr>
                         `).join('')}
                       </tbody>
@@ -1821,18 +1601,50 @@
       `;
     }
 
+    function computeCurrentPomoSeconds() {
+      if (!pomo.running || !pomo.startedAtMs) return pomo.seconds;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - pomo.startedAtMs) / 1000));
+      if (pomo.mode === 'classic') {
+        return Math.max(0, pomo.baseSeconds - elapsedSec);
+      }
+      return pomo.baseSeconds + elapsedSec;
+    }
+
+    function syncPomoElapsedFromClock() {
+      if (!pomo.running) return;
+      const curSec = computeCurrentPomoSeconds();
+      pomo.seconds = curSec;
+      const clk = document.getElementById('pomoClockDisplay');
+      if (clk) clk.textContent = formatClock(curSec);
+
+      if (pomo.mode === 'classic' && curSec <= 0) {
+        playAlarmSound();
+        togglePomoPhase(pomo.phase === 'study' ? 'break' : 'study');
+      } else if (pomo.mode === 'random' && pomo.phase === 'study' && curSec >= pomo.nextRandomAlarmSec) {
+        playAlarmSound();
+        pomo.running = false;
+        pomo.baseSeconds = curSec;
+        clearInterval(pomo.interval);
+        const modal = document.getElementById('breakPromptModal');
+        if (modal) modal.classList.remove('hidden');
+      }
+    }
+
     function setPomoMode(mode) {
       pomo.running = false;
       clearInterval(pomo.interval);
       pomo.mode = mode;
       pomo.phase = 'study';
       pomo.seconds = mode === 'classic' ? 25 * 60 : 0;
+      pomo.baseSeconds = pomo.seconds;
+      pomo.startedAtMs = 0;
       renderApp();
     }
 
     function togglePomoPhase(targetPhase) {
       if (pomo.running && pomo.phaseStartTime) {
-        const elapsedMin = Math.max(1, Math.round(Math.abs(pomo.seconds - pomo.phaseStartSeconds) / 60));
+        const curSec = computeCurrentPomoSeconds();
+        const elapsedMin = Math.max(1, Math.round(Math.abs(curSec - pomo.baseSeconds) / 60));
         pomo.logs.push({
           phase: pomo.phase === 'study' ? 'Belajar' : 'Istirahat',
           start: pomo.phaseStartTime,
@@ -1840,65 +1652,46 @@
           minutes: elapsedMin
         });
       }
+      const nextSec = pomo.mode === 'classic' ? (targetPhase === 'study' ? 25 * 60 : 5 * 60) : 0;
       pomo.phase = targetPhase;
+      pomo.seconds = nextSec;
+      pomo.baseSeconds = nextSec;
+      pomo.startedAtMs = Date.now();
       pomo.running = true;
       pomo.phaseStartTime = nowHHMM();
-      pomo.seconds = pomo.mode === 'classic' ? (targetPhase === 'study' ? 25 * 60 : 5 * 60) : 0;
-      pomo.phaseStartSeconds = pomo.seconds;
       pomo.nextRandomAlarmSec = (30 + Math.floor(Math.random() * 61)) * 60;
 
       clearInterval(pomo.interval);
-      pomo.interval = setInterval(() => {
-        if (!pomo.running) return;
-        if (pomo.mode === 'classic') {
-          if (pomo.seconds > 0) {
-            pomo.seconds--;
-          } else {
-            playAlarmSound();
-            togglePomoPhase(pomo.phase === 'study' ? 'break' : 'study');
-            return;
-          }
-        } else {
-          pomo.seconds++;
-          if (pomo.phase === 'study' && pomo.seconds >= pomo.nextRandomAlarmSec) {
-            playAlarmSound();
-            pomo.running = false;
-            document.getElementById('breakPromptModal').classList.remove('hidden');
-          }
-        }
-        const clk = document.getElementById('pomoClockDisplay');
-        if (clk) clk.textContent = formatClock(pomo.seconds);
-      }, 1000);
+      pomo.interval = setInterval(syncPomoElapsedFromClock, 1000);
       renderApp();
     }
 
     function startChosenBreak(mins) {
       document.getElementById('breakPromptModal').classList.add('hidden');
+      const sec = mins * 60;
       pomo.mode = 'classic';
       pomo.phase = 'break';
-      pomo.seconds = mins * 60;
-      pomo.phaseStartSeconds = pomo.seconds;
+      pomo.seconds = sec;
+      pomo.baseSeconds = sec;
+      pomo.startedAtMs = Date.now();
       pomo.phaseStartTime = nowHHMM();
       pomo.running = true;
       clearInterval(pomo.interval);
-      pomo.interval = setInterval(() => {
-        if (!pomo.running) return;
-        if (pomo.seconds > 0) {
-          pomo.seconds--;
-          const clk = document.getElementById('pomoClockDisplay');
-          if (clk) clk.textContent = formatClock(pomo.seconds);
-        } else {
-          playAlarmSound();
-          togglePomoPhase('study');
-        }
-      }, 1000);
+      pomo.interval = setInterval(syncPomoElapsedFromClock, 1000);
       renderApp();
     }
 
     function continueFocusing() {
       document.getElementById('breakPromptModal').classList.add('hidden');
-      pomo.nextRandomAlarmSec = pomo.seconds + (30 + Math.floor(Math.random() * 61)) * 60;
+      const curSec = computeCurrentPomoSeconds();
+      pomo.seconds = curSec;
+      pomo.baseSeconds = curSec;
+      pomo.startedAtMs = Date.now();
+      pomo.nextRandomAlarmSec = curSec + (30 + Math.floor(Math.random() * 61)) * 60;
       pomo.running = true;
+      clearInterval(pomo.interval);
+      pomo.interval = setInterval(syncPomoElapsedFromClock, 1000);
+      renderApp();
     }
 
     function savePomoNote() {
@@ -1914,10 +1707,12 @@
     }
 
     function finishPomoSession() {
+      const finalSec = computeCurrentPomoSeconds();
+      pomo.seconds = finalSec;
       pomo.running = false;
       clearInterval(pomo.interval);
       if (pomo.phaseStartTime) {
-        const elapsedMin = Math.max(1, Math.round(Math.abs(pomo.seconds - pomo.phaseStartSeconds) / 60));
+        const elapsedMin = Math.max(1, Math.round(Math.abs(finalSec - pomo.baseSeconds) / 60));
         pomo.logs.push({
           phase: pomo.phase === 'study' ? 'Belajar' : 'Istirahat',
           start: pomo.phaseStartTime,
@@ -1959,9 +1754,8 @@
     function resetPomoToTimer() {
       clearInterval(pomo.interval);
       pomo = {
-        mode: 'classic', phase: 'study', running: false, seconds: 25 * 60, interval: null,
-        phaseStartTime: '', phaseStartSeconds: 0,
-        nextRandomAlarmSec: (30 + Math.floor(Math.random() * 61)) * 60,
+        mode: 'classic', phase: 'study', running: false, seconds: 25 * 60, baseSeconds: 25 * 60, startedAtMs: 0, interval: null,
+        phaseStartTime: '', nextRandomAlarmSec: (30 + Math.floor(Math.random() * 61)) * 60,
         logs: [], studyNotes: [], breakNotes: [], step: 'timer', draftReport: null
       };
       renderApp();
@@ -2011,6 +1805,7 @@
         `;
       }
 
+      const displaySec = computeCurrentPomoSeconds();
       const isStudy = pomo.phase === 'study';
       const noteLabel = isStudy
         ? 'Catatan Saat Belajar (hal-hal yang dipikirkan / mengganggu saat belajar)'
@@ -2033,7 +1828,7 @@
 
           <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center space-y-4">
             <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold ${isStudy?'bg-blue-50 text-[#1E3A8A]':'bg-yellow-100 text-amber-900'}">${isStudy?'FASE BELAJAR':'FASE ISTIRAHAT'}</span>
-            <div id="pomoClockDisplay" class="text-6xl font-extrabold text-[#1E3A8A] tracking-tight">${formatClock(pomo.seconds)}</div>
+            <div id="pomoClockDisplay" class="text-6xl font-extrabold text-[#1E3A8A] tracking-tight">${formatClock(displaySec)}</div>
             <div class="flex flex-wrap justify-center gap-2.5">
               <button type="button" onclick="togglePomoPhase('study')" class="px-5 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-sm hover:bg-blue-900">▶ Mulai Belajar</button>
               <button type="button" onclick="togglePomoPhase('break')" class="px-5 py-2.5 rounded-xl bg-[#FACC15] text-[#1E3A8A] font-bold text-sm hover:brightness-95">Istirahat</button>
@@ -2073,65 +1868,6 @@
           </div>
         </div>
       `;
-    }
-
-    function openEditPomodoroReportModal(id) {
-      const r = state.pomodoroReports.find(x => x.id === id);
-      if (!r) return;
-      openDetailModal(
-        'Edit Laporan Pomodoro',
-        `
-          <div class="space-y-3 text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Tanggal</label>
-                <input id="editPrDate" type="date" value="${escapeHtml(r.date || todayISO())}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Menit Belajar</label>
-                <input id="editPrStudy" type="number" min="0" value="${Number(r.studyMinutes || 0)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Menit Istirahat</label>
-                <input id="editPrBreak" type="number" min="0" value="${Number(r.breakMinutes || 0)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
-              </div>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Hal yang Berhasil Diselesaikan</label>
-              <textarea id="editPrCompleted" rows="3" class="w-full border border-slate-300 rounded-xl p-3 text-sm">${escapeHtml(r.completedItems || '')}</textarea>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Apresiasi</label>
-              <input id="editPrAppreciation" type="text" value="${escapeHtml(r.appreciation || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Reward</label>
-              <input id="editPrReward" type="text" value="${escapeHtml(r.reward || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditPomodoroReport('${id}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan Perubahan</button>
-        `
-      );
-    }
-
-    function saveEditPomodoroReport(id) {
-      const r = state.pomodoroReports.find(x => x.id === id);
-      if (!r) return;
-      const dt = document.getElementById('editPrDate').value;
-      if (!dt) { showToast('Tanggal laporan tidak boleh kosong!'); return; }
-      r.date = dt;
-      r.studyMinutes = Math.max(0, Number(document.getElementById('editPrStudy').value) || 0);
-      r.breakMinutes = Math.max(0, Number(document.getElementById('editPrBreak').value) || 0);
-      r.completedItems = document.getElementById('editPrCompleted').value.trim();
-      r.appreciation = document.getElementById('editPrAppreciation').value.trim();
-      r.reward = document.getElementById('editPrReward').value.trim();
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast('Laporan Pomodoro diperbarui!');
     }
 
     function viewPomodoroReport(id) {
@@ -2204,7 +1940,6 @@
                   <p class="text-sm font-semibold text-slate-800 line-clamp-2">${escapeHtml(r.completedItems || r.appreciation || 'Laporan Sesi')}</p>
                   <div class="flex gap-2 pt-2 border-t border-slate-100 text-xs font-semibold">
                     <button type="button" onclick="viewPomodoroReport('${r.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1E3A8A]">Lihat Detail</button>
-                    <button type="button" onclick="openEditPomodoroReportModal('${r.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">Edit</button>
                     <button type="button" onclick="deletePomodoroReport('${r.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 ml-auto">Hapus</button>
                   </div>
                 </div>
@@ -2213,6 +1948,11 @@
           </div>
         </div>
       `;
+    }
+
+    function setPomoStatsMode(mode) {
+      pomoStatsMode = mode;
+      renderApp();
     }
 
     function renderPomodoroStatsView() {
@@ -2247,8 +1987,8 @@
               <p class="text-sm text-slate-500">Tren waktu belajar, top 10 aktivitas, dan top 10 reward.</p>
             </div>
             <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 text-xs font-bold">
-              <button type="button" onclick="pomoStatsMode='daily';renderApp();" class="px-3 py-1.5 rounded-lg ${pomoStatsMode==='daily'?'bg-[#1E3A8A] text-white':'text-slate-600'}">Hari ke Hari</button>
-              <button type="button" onclick="pomoStatsMode='monthly';renderApp();" class="px-3 py-1.5 rounded-lg ${pomoStatsMode==='monthly'?'bg-[#1E3A8A] text-white':'text-slate-600'}">Bulan ke Bulan</button>
+              <button type="button" onclick="setPomoStatsMode('daily')" class="px-3 py-1.5 rounded-lg ${pomoStatsMode==='daily'?'bg-[#1E3A8A] text-white':'text-slate-600'}">Hari ke Hari</button>
+              <button type="button" onclick="setPomoStatsMode('monthly')" class="px-3 py-1.5 rounded-lg ${pomoStatsMode==='monthly'?'bg-[#1E3A8A] text-white':'text-slate-600'}">Bulan ke Bulan</button>
             </div>
           </div>
           <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
@@ -2442,49 +2182,6 @@
       showToast('Kategori habit ditambahkan');
     }
 
-    function openEditHabitCategoryModal(oldCat) {
-      openDetailModal(
-        'Edit Kategori Habit',
-        `
-          <div class="space-y-3">
-            <label class="block text-xs font-bold text-slate-700">Nama Kategori Habit</label>
-            <input id="editHabitCatInput" type="text" value="${escapeHtml(oldCat)}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditHabitCategory('${escapeHtml(oldCat)}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan</button>
-        `
-      );
-    }
-
-    function saveEditHabitCategory(oldCat) {
-      const inp = document.getElementById('editHabitCatInput');
-      const nextCat = inp ? inp.value.trim() : '';
-      if (!nextCat) { showToast('Nama kategori habit tidak boleh kosong!'); return; }
-      const idx = state.habitCategories.indexOf(oldCat);
-      if (idx !== -1) {
-        if (state.habitCategories.includes(nextCat) && nextCat !== oldCat) state.habitCategories.splice(idx, 1);
-        else state.habitCategories[idx] = nextCat;
-      }
-      state.habits.forEach(h => { if (h.category === oldCat) h.category = nextCat; });
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast(`Kategori habit diperbarui menjadi "${nextCat}"`);
-    }
-
-    function deleteHabitCategory(catName) {
-      if (state.habitCategories.length <= 1) { showToast('Minimal harus ada 1 kategori habit.'); return; }
-      const remaining = state.habitCategories.filter(c => c !== catName);
-      const fallbackCat = remaining[0];
-      state.habitCategories = remaining;
-      state.habits.forEach(h => { if (h.category === catName) h.category = fallbackCat; });
-      saveState();
-      renderApp();
-      showToast(`Kategori habit "${catName}" dihapus`);
-    }
-
     function addNewHabit() {
       const name = document.getElementById('newHabitName').value.trim();
       if (!name) { showToast('Isi Nama Habit dulu ya!'); return; }
@@ -2494,7 +2191,9 @@
         .filter(hl => hl.label.length > 0);
       if (!validHighlights.length) { showToast('Minimal isi 1 jenis highlight ya!'); return; }
 
-      state.habits.push({ id: 'h' + Date.now(), name, category, highlights: validHighlights });
+      const created = { id: 'h' + Date.now(), name, category, highlights: validHighlights };
+      state.habits.push(created);
+      if (!habitReportHabitId) habitReportHabitId = created.id;
       newHabitHighlightsDraft = [
         { label: 'Ringan', color: '#93c5fd' },
         { label: 'Sedang', color: '#3b82f6' },
@@ -2507,99 +2206,10 @@
 
     function deleteHabit(id) {
       state.habits = state.habits.filter(h => h.id !== id);
+      if (habitReportHabitId === id) habitReportHabitId = state.habits[0]?.id || null;
       saveState();
       renderApp();
       showToast('Habit dihapus');
-    }
-
-    function openEditHabitModal(id) {
-      const h = state.habits.find(x => x.id === id);
-      if (!h) return;
-      editHabitHighlightsDraft = (h.highlights || []).map(hl => ({ ...hl }));
-      if (!editHabitHighlightsDraft.length) {
-        editHabitHighlightsDraft = [{ id: 'hl_' + Date.now(), label: 'Selesai', color: '#3b82f6' }];
-      }
-      renderEditHabitModal(h);
-    }
-
-    function renderEditHabitModal(h) {
-      openDetailModal(
-        'Edit Habit',
-        `
-          <div class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Habit</label>
-                <input id="editHabitNameInput" type="text" value="${escapeHtml(h.name)}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Habit</label>
-                <select id="editHabitCatSelect" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white">
-                  ${state.habitCategories.map(c => `<option value="${escapeHtml(c)}" ${h.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-xs font-bold text-slate-700">Jenis-jenis Highlight (Label &amp; Warna)</label>
-                <button type="button" onclick="addEditHabitHighlightRow('${h.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-[#1E3A8A] font-bold text-xs hover:bg-blue-50">+ Highlight</button>
-              </div>
-              <div class="space-y-2">
-                ${editHabitHighlightsDraft.map((hl, idx) => `
-                  <div class="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200">
-                    <input type="color" value="${escapeHtml(hl.color || '#3b82f6')}" onchange="editHabitHighlightsDraft[${idx}].color=this.value" class="w-9 h-8 border border-slate-300 rounded-lg p-0.5 bg-white shrink-0 cursor-pointer" />
-                    <input type="text" value="${escapeHtml(hl.label || '')}" oninput="editHabitHighlightsDraft[${idx}].label=this.value" placeholder="Label highlight..." class="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold" />
-                    ${editHabitHighlightsDraft.length > 1 ? `<button type="button" onclick="removeEditHabitHighlightRow('${h.id}', ${idx})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100 shrink-0">Hapus</button>` : ''}
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
-          <button type="button" onclick="saveEditHabit('${h.id}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan Perubahan</button>
-        `
-      );
-    }
-
-    function addEditHabitHighlightRow(habitId) {
-      const h = state.habits.find(x => x.id === habitId);
-      if (!h) return;
-      const nameEl = document.getElementById('editHabitNameInput');
-      const catEl = document.getElementById('editHabitCatSelect');
-      const draftH = { ...h, name: nameEl ? nameEl.value : h.name, category: catEl ? catEl.value : h.category };
-      const palette = ['#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb7185'];
-      editHabitHighlightsDraft.push({ id: 'hl' + Date.now(), label: '', color: palette[editHabitHighlightsDraft.length % palette.length] });
-      renderEditHabitModal(draftH);
-    }
-
-    function removeEditHabitHighlightRow(habitId, idx) {
-      const h = state.habits.find(x => x.id === habitId);
-      if (!h) return;
-      const nameEl = document.getElementById('editHabitNameInput');
-      const catEl = document.getElementById('editHabitCatSelect');
-      const draftH = { ...h, name: nameEl ? nameEl.value : h.name, category: catEl ? catEl.value : h.category };
-      editHabitHighlightsDraft.splice(idx, 1);
-      renderEditHabitModal(draftH);
-    }
-
-    function saveEditHabit(id) {
-      const h = state.habits.find(x => x.id === id);
-      if (!h) return;
-      const name = document.getElementById('editHabitNameInput').value.trim();
-      if (!name) { showToast('Nama Habit tidak boleh kosong!'); return; }
-      const validHighlights = editHabitHighlightsDraft
-        .map((hl, i) => ({ id: hl.id || ('hl' + Date.now() + '_' + i), label: (hl.label || '').trim(), color: hl.color || '#3b82f6' }))
-        .filter(hl => hl.label.length > 0);
-      if (!validHighlights.length) { showToast('Minimal isi 1 jenis highlight ya!'); return; }
-      h.name = name;
-      h.category = document.getElementById('editHabitCatSelect').value;
-      h.highlights = validHighlights;
-      saveState();
-      closeDetailModal();
-      renderApp();
-      showToast('Habit berhasil diperbarui!');
     }
 
     function renderHabitManageView() {
@@ -2628,18 +2238,6 @@
                 <input id="newHabitCatInput" type="text" placeholder="Kategori baru..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
               </div>
               <button type="button" onclick="addHabitCategory()" class="px-4 py-2 rounded-xl bg-blue-50 text-[#1E3A8A] border border-blue-200 font-bold text-sm">+ Kategori</button>
-            </div>
-            <div class="pt-2 border-t border-slate-100 space-y-2">
-              <div class="text-xs font-bold text-slate-600">Daftar Kategori Habit:</div>
-              <div class="flex flex-wrap gap-2">
-                ${state.habitCategories.map(c => `
-                  <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
-                    <span>${escapeHtml(c)}</span>
-                    <button type="button" onclick="openEditHabitCategoryModal('${escapeHtml(c)}')" class="px-2 py-0.5 rounded bg-blue-50 text-[#1E3A8A] font-bold hover:bg-blue-100">Edit</button>
-                    ${state.habitCategories.length > 1 ? `<button type="button" onclick="deleteHabitCategory('${escapeHtml(c)}')" class="px-2 py-0.5 rounded bg-red-50 text-red-600 font-bold hover:bg-red-100">Hapus</button>` : ''}
-                  </div>
-                `).join('')}
-              </div>
             </div>
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2677,10 +2275,7 @@
                             ${h.highlights.map(hl => `<span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200"><span class="w-2.5 h-2.5 rounded-sm" style="background:${hl.color}"></span>${escapeHtml(hl.label)}</span>`).join('')}
                           </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                          <button type="button" onclick="openEditHabitModal('${h.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] text-xs font-bold hover:bg-blue-100">Edit</button>
-                          <button type="button" onclick="deleteHabit('${h.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
-                        </div>
+                        <button type="button" onclick="deleteHabit('${h.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">Hapus</button>
                       </div>
                     `).join('')}
                   </div>
@@ -2695,8 +2290,8 @@
     function computeTotalStreak() {
       let total = 0;
       const allDates = new Set();
-      Object.values(state.habitLogs).forEach(map => {
-        Object.entries(map).forEach(([d, val]) => {
+      Object.values(state.habitLogs || {}).forEach(map => {
+        Object.entries(map || {}).forEach(([d, val]) => {
           if (val && val.selections && val.selections.length) allDates.add(d);
         });
       });
@@ -2707,6 +2302,89 @@
         else break;
       }
       return total;
+    }
+
+    function setHabitReportMode(mode) {
+      habitReportMode = mode;
+      renderApp();
+    }
+
+    function setHabitReportHabit(id) {
+      habitReportHabitId = id;
+      renderApp();
+    }
+
+    function setHabitReportMonth(mIdx) {
+      habitReportMonth = Number(mIdx);
+      renderApp();
+    }
+
+    function setHabitReportYear(yr) {
+      habitReportYear = Number(yr) || new Date().getFullYear();
+      renderApp();
+    }
+
+    function renderPixelCellHTML(log, iso, habitName, extraClass = '') {
+      const sels = (log && Array.isArray(log.selections)) ? log.selections.filter(s => s && s.color) : [];
+      const note = (log && log.note) ? String(log.note).trim() : '';
+      const hasNote = note.length > 0;
+      const dotHtml = hasNote
+        ? `<span style="position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:9999px;background:#0f172a;box-shadow:0 0 0 1px #ffffff;pointer-events:none;"></span>`
+        : '';
+
+      if (!sels.length) {
+        return `<div style="position:relative;background:#ffffff;" class="${extraClass}">${dotHtml}</div>`;
+      }
+
+      if (sels.length === 1) {
+        return `<div style="position:relative;background:${sels[0].color};" class="${extraClass}">${dotHtml}</div>`;
+      }
+
+      const p1 = Math.max(10, Math.min(90, Number(sels[0].percent) || 50));
+      const c1 = sels[0].color;
+      const c2 = sels[1].color;
+      const c3 = sels[2] && sels[2].color;
+
+      const bgStyle = c3
+        ? `linear-gradient(135deg, ${c1} 0% ${Math.min(45, p1)}%, ${c2} ${Math.min(45, p1)}% 75%, ${c3} 75% 100%)`
+        : `linear-gradient(135deg, ${c1} 0% ${p1}%, ${c2} ${p1}% 100%)`;
+
+      return `<div style="position:relative;background:${bgStyle};" class="${extraClass}">${dotHtml}</div>`;
+    }
+
+    function openHabitDayDetail(habitId, iso) {
+      const h = state.habits.find(x => x.id === habitId);
+      const log = state.habitLogs && state.habitLogs[habitId] && state.habitLogs[habitId][iso];
+      const sels = (log && Array.isArray(log.selections)) ? log.selections : [];
+      const note = (log && log.note) ? String(log.note).trim() : '';
+
+      const selListHtml = sels.length
+        ? sels.map(s => `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded-sm border border-slate-400 shrink-0" style="background:${s.color}"></span>
+                <span class="font-bold text-slate-800">${escapeHtml(s.label)}</span>
+              </div>
+              <span class="font-extrabold text-[#1E3A8A]">${Number(s.percent) || 0}%</span>
+            </div>
+          `).join('')
+        : `<p class="text-xs text-slate-400">Belum ada highlight tercatat pada tanggal ini.</p>`;
+
+      openDetailModal(
+        `${h ? h.name : 'Habit'} — ${formatDateDDMMYYYY(iso)}`,
+        `
+          <div class="space-y-4 text-xs">
+            <div class="space-y-2">
+              <div class="font-extrabold text-[#1E3A8A] uppercase">Highlight &amp; Persentase</div>
+              ${selListHtml}
+            </div>
+            <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1">
+              <div class="font-extrabold text-[#1E3A8A] uppercase">Catatan Hari Ini</div>
+              <p class="text-slate-700 whitespace-pre-wrap leading-relaxed">${note ? escapeHtml(note) : 'Tidak ada catatan pada tanggal ini.'}</p>
+            </div>
+          </div>
+        `
+      );
     }
 
     function toggleMonthHabitDay(habitId, iso) {
@@ -2727,119 +2405,14 @@
       renderApp();
     }
 
-    function buildHabitCellStyle(log) {
-      if (!log || !Array.isArray(log.selections) || !log.selections.length) {
-        return { background: '#ffffff', hasColor: false };
-      }
-      const sels = log.selections.filter(s => s && s.color && (Number(s.percent) > 0 || log.selections.length === 1));
-      if (!sels.length) {
-        return { background: log.selections[0].color || '#ffffff', hasColor: true };
-      }
-      if (sels.length === 1) {
-        return { background: sels[0].color, hasColor: true };
-      }
-      // Hitung porsi persentase secara proporsional untuk gradasi diagonal (split triangle/stripe)
-      const total = sels.reduce((sum, s) => sum + (Number(s.percent) > 0 ? Number(s.percent) : 1), 0);
-      let cursor = 0;
-      const stops = sels.map((s) => {
-        const weight = Number(s.percent) > 0 ? Number(s.percent) : 1;
-        const pct = (weight / total) * 100;
-        const start = cursor;
-        const end = cursor + pct;
-        cursor = end;
-        return `${s.color} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
-      });
-      return {
-        background: `linear-gradient(135deg, ${stops.join(', ')})`,
-        hasColor: true
-      };
-    }
-
-    function openHabitDayDetail(habitId, iso) {
-      const h = state.habits.find(x => x.id === habitId);
-      if (!h) return;
-      const log = state.habitLogs[habitId] && state.habitLogs[habitId][iso];
-      if (!log || ((!log.selections || !log.selections.length) && !log.note)) {
-        // Jika masih kosong, langsung toggle warna default
-        toggleMonthHabitDay(habitId, iso);
-        return;
-      }
-      const sels = Array.isArray(log.selections) ? log.selections : [];
-      const bodyHtml = `
-        <div class="space-y-3">
-          <div class="text-xs font-semibold text-slate-500">${escapeHtml(h.name)} • ${formatDateDDMMYYYY(iso)}</div>
-          ${sels.length ? `
-            <div class="space-y-1.5">
-              <div class="text-xs font-bold text-[#1E3A8A] uppercase">Highlight Dipilih</div>
-              ${sels.map(s => `
-                <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                  <span class="inline-flex items-center gap-2 font-bold text-slate-800">
-                    <span class="w-3.5 h-3.5 rounded-sm border border-slate-400 shrink-0" style="background:${escapeHtml(s.color)}"></span>
-                    <span>${escapeHtml(s.label || 'Highlight')}</span>
-                  </span>
-                  <span class="font-extrabold text-[#1E3A8A]">${Number(s.percent) || 0}%</span>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
-          <div class="p-3.5 rounded-xl bg-yellow-50/70 border border-yellow-200 space-y-1">
-            <div class="text-xs font-bold text-[#1E3A8A] uppercase">Catatan</div>
-            <p class="text-sm text-slate-800 whitespace-pre-wrap">${escapeHtml(log.note || 'Tidak ada catatan untuk tanggal ini.')}</p>
-          </div>
-        </div>
-      `;
-      const footerHtml = `
-        <button type="button" onclick="toggleMonthHabitDay('${h.id}','${iso}');closeDetailModal();" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100">Hapus Tanda</button>
-        <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Tutup</button>
-      `;
-      openDetailModal(`Detail Habit — ${formatShortDate(iso)}`, bodyHtml, footerHtml);
-    }
-
-    function setHabitReportMode(mode) {
-      habitReportMode = mode;
-      renderApp();
-    }
-
-    function setHabitReportHabit(habitId) {
-      habitReportHabitId = habitId;
-      renderApp();
-    }
-
-    function setHabitReportMonth(monthIdx) {
-      habitReportMonth = Number(monthIdx);
-      renderApp();
-    }
-
-    function setHabitReportYear(yearVal) {
-      habitReportYear = Number(yearVal) || new Date().getFullYear();
-      renderApp();
-    }
-
     function renderHabitReportView() {
-      if (!state.habits.length) {
-        return `
-          <div class="space-y-5">
-            <div>
-              <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Laporan Habit</h2>
-              <p class="text-sm text-slate-500">Pilih salah satu dari 3 mode tampilan pixel laporan habit.</p>
-            </div>
-            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center space-y-3">
-              <p class="text-sm text-slate-600">Belum ada habit yang ditambahkan. Tambahkan habit dulu di menu <strong>Kelola Habits</strong>.</p>
-              <button type="button" onclick="navigate('habit-manage')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs">Buka Kelola Habits</button>
-            </div>
-          </div>
-        `;
-      }
-
-      if (!habitReportHabitId || !state.habits.some(x => x.id === habitReportHabitId)) {
-        habitReportHabitId = state.habits[0].id;
-      }
+      if (!habitReportHabitId && state.habits[0]) habitReportHabitId = state.habits[0].id;
       const h = state.habits.find(x => x.id === habitReportHabitId) || state.habits[0];
       const totalStreak = computeTotalStreak();
 
       let contentHTML = '';
       if (habitReportMode === 'year') {
-        contentHTML = `
+        contentHTML = h ? `
           <div id="habitReportExportCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 dot-grid flex flex-col items-center space-y-5 overflow-x-auto">
             <h3 class="text-4xl font-serif italic font-bold text-slate-900 text-center leading-tight">Habit<br/>Tracker</h3>
             <div class="flex flex-col sm:flex-row gap-6 items-start">
@@ -2855,9 +2428,8 @@
                     ${Array.from({ length: 12 }, (_, mi) => {
                       const iso = `${habitReportYear}-${String(mi + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                       const log = state.habitLogs[h.id] && state.habitLogs[h.id][iso];
-                      const styleInfo = buildHabitCellStyle(log);
-                      const hasNote = Boolean(log && log.note && String(log.note).trim());
-                      return `<button type="button" onclick="openHabitDayDetail('${h.id}','${iso}')" title="${iso}${hasNote ? ' (ada catatan)' : ''}" class="relative w-4 h-4 border border-slate-300 cursor-pointer hover:brightness-95 p-0" style="background:${styleInfo.background}">${hasNote ? `<span class="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-slate-900 ring-1 ring-white"></span>` : ''}</button>`;
+                      const cellInner = renderPixelCellHTML(log, iso, h.name, 'w-full h-full');
+                      return `<button type="button" onclick="openHabitDayDetail('${h.id}','${iso}')" title="${iso}" class="w-4 h-4 border border-slate-300 p-0 overflow-hidden cursor-pointer">${cellInner}</button>`;
                     }).join('')}
                   </div>`;
                 }).join('')}
@@ -2878,32 +2450,43 @@
               </div>
             </div>
           </div>
-        `;
+        ` : `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-400 border border-slate-200">Belum ada habit terdaftar. Tambahkan habit di menu Kelola Habits.</div>`;
       } else if (habitReportMode === 'month') {
-        let doneDays = 0;
-        const tiles = Array.from({ length: 31 }, (_, i) => {
-          const day = i + 1;
-          const iso = `${habitReportYear}-${String(habitReportMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-          const log = state.habitLogs[h.id] && state.habitLogs[h.id][iso];
-          const styleInfo = buildHabitCellStyle(log);
-          const hasNote = Boolean(log && log.note && String(log.note).trim());
-          if (styleInfo.hasColor) doneDays++;
-          return `<button type="button" onclick="openHabitDayDetail('${h.id}','${iso}')" title="${iso}${hasNote ? ' (ada catatan)' : ''}" class="relative py-2.5 rounded-xl font-bold text-xs transition hover:brightness-95 ${styleInfo.hasColor ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-700'}" style="${styleInfo.hasColor ? `background:${styleInfo.background}` : ''}">${day}${hasNote ? `<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-slate-900 ring-1 ring-white"></span>` : ''}</button>`;
-        }).join('');
-        const pct = Math.round((doneDays / 31) * 100);
-
-        contentHTML = `
-          <div id="habitReportExportCard" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h3 class="text-xl font-extrabold text-[#1E3A8A]">${escapeHtml(h.name)}</h3>
-                <p class="text-xs text-slate-500 mt-0.5">${MONTHS_ID[habitReportMonth]} ${habitReportYear} • Klik kotak tanggal untuk toggle (${doneDays}/31 hari • ${pct}%)</p>
+        if (h) {
+          let doneDays = 0;
+          const tiles = Array.from({ length: 31 }, (_, i) => {
+            const day = i + 1;
+            const iso = `${habitReportYear}-${String(habitReportMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const log = state.habitLogs[h.id] && state.habitLogs[h.id][iso];
+            const hasSel = Boolean(log && log.selections && log.selections.length);
+            if (hasSel) doneDays++;
+            const cellInner = renderPixelCellHTML(log, iso, h.name, 'w-full h-full flex items-center justify-center');
+            return `
+              <div class="flex flex-col items-center gap-1">
+                <button type="button" onclick="openHabitDayDetail('${h.id}','${iso}')" title="${iso}" class="w-full h-10 rounded-xl border border-slate-300 overflow-hidden font-bold text-xs ${hasSel ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-700'}">
+                  <div class="w-full h-full relative flex items-center justify-center">${cellInner}<span class="relative z-10 drop-shadow">${day}</span></div>
+                </button>
+                <button type="button" onclick="toggleMonthHabitDay('${h.id}','${iso}')" class="text-[10px] font-bold text-[#1E3A8A] hover:underline">${hasSel ? 'Reset' : 'Tandai'}</button>
               </div>
-              <span class="px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A] text-xs font-bold shrink-0">${escapeHtml(h.category)}</span>
+            `;
+          }).join('');
+          const pct = Math.round((doneDays / 31) * 100);
+
+          contentHTML = `
+            <div id="habitReportExportCard" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-xl font-extrabold text-[#1E3A8A]">${escapeHtml(h.name)}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">${MONTHS_ID[habitReportMonth]} ${habitReportYear} • Klik kotak tanggal untuk lihat detail &amp; catatan (${doneDays}/31 hari • ${pct}%)</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A] text-xs font-bold shrink-0">${escapeHtml(h.category)}</span>
+              </div>
+              <div class="grid grid-cols-7 gap-2">${tiles}</div>
             </div>
-            <div class="grid grid-cols-7 gap-2">${tiles}</div>
-          </div>
-        `;
+          `;
+        } else {
+          contentHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-400 border border-slate-200">Belum ada habit terdaftar. Tambahkan habit di menu Kelola Habits.</div>`;
+        }
       } else {
         contentHTML = `
           <div id="habitReportExportCard" class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4 overflow-x-auto">
@@ -2919,17 +2502,16 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${state.habits.map(hb => {
+                  ${state.habits.length ? state.habits.map(hb => {
                     const cells = Array.from({ length: 31 }, (_, i) => {
                       const day = i + 1;
                       const iso = `${habitReportYear}-${String(habitReportMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                       const log = state.habitLogs[hb.id] && state.habitLogs[hb.id][iso];
-                      const styleInfo = buildHabitCellStyle(log);
-                      const hasNote = Boolean(log && log.note && String(log.note).trim());
-                      return `<td onclick="openHabitDayDetail('${hb.id}','${iso}')" title="${escapeHtml(hb.name)} (${iso})${hasNote ? ' — ada catatan' : ''}" class="relative border border-slate-900 h-8 p-0.5 text-center cursor-pointer hover:brightness-95" style="background:${styleInfo.background}">${hasNote ? `<span class="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-slate-900 ring-1 ring-white"></span>` : ''}</td>`;
+                      const inner = renderPixelCellHTML(log, iso, hb.name, 'w-full h-full');
+                      return `<td onclick="openHabitDayDetail('${hb.id}','${iso}')" title="${escapeHtml(hb.name)} (${iso})" class="border border-slate-900 h-8 p-0 text-center cursor-pointer hover:brightness-95">${inner}</td>`;
                     }).join('');
                     return `<tr><td class="border border-slate-900 px-3 py-1.5 font-bold text-slate-800 bg-white truncate max-w-[176px]">${escapeHtml(hb.name)}</td>${cells}</tr>`;
-                  }).join('')}
+                  }).join('') : `<tr><td colspan="32" class="border border-slate-900 px-3 py-4 text-center text-slate-400">Belum ada habit terdaftar.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -2952,8 +2534,8 @@
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="setHabitReportMode('year')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='year'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Tahunan</button>
-              <button type="button" onclick="setHabitReportMode('month')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='month'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Bulanan/Habit</button>
-              <button type="button" onclick="setHabitReportMode('detail')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='detail'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Rangkuman Habit</button>
+              <button type="button" onclick="setHabitReportMode('month')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='month'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Pixel Bulanan (1 Habit)</button>
+              <button type="button" onclick="setHabitReportMode('detail')" class="px-4 py-2 rounded-xl text-xs font-extrabold ${habitReportMode==='detail'?'bg-[#1E3A8A] text-white':'bg-slate-100 text-slate-700'}">Detail Bulanan</button>
             </div>
             <div class="flex flex-wrap gap-2 items-center">
               ${habitReportMode !== 'detail' && state.habits.length ? `
@@ -2985,8 +2567,26 @@
       return Array.from({ length: 5 }, (_, i) => {
         const val = i + 1;
         const active = val <= Number(currentVal || 0);
-        return `<button type="button" onclick="dreamDraft.${field}=${val};renderApp();" class="text-2xl leading-none transition hover:scale-110 ${active ? 'text-[#FACC15]' : 'text-slate-300'}" aria-label="${val} bintang">★</button>`;
+        return `<button type="button" onclick="setDreamStar('${field}', ${val})" class="text-2xl leading-none transition hover:scale-110 cursor-pointer ${active ? 'text-[#FACC15]' : 'text-slate-300'}" aria-label="${val} bintang">★</button>`;
       }).join('');
+    }
+
+    function syncDreamDraftFromDom() {
+      const titleEl = document.getElementById('dreamTitleInput');
+      const readyEl = document.getElementById('dreamReadinessInput');
+      const notesEl = document.getElementById('dreamNotesInput');
+      const stepsEl = document.getElementById('dreamStepsInput');
+
+      if (titleEl) dreamDraft.title = titleEl.value;
+      if (readyEl) dreamDraft.readiness = Math.max(0, Math.min(100, Number(readyEl.value) || 0));
+      if (notesEl) dreamDraft.notes = notesEl.value;
+      if (stepsEl) dreamDraft.steps = stepsEl.value;
+    }
+
+    function setDreamStar(field, val) {
+      syncDreamDraftFromDom();
+      dreamDraft[field] = Number(val) || 1;
+      renderApp();
     }
 
     function openNewDreamForm() {
@@ -3013,14 +2613,18 @@
     }
 
     function saveDream() {
-      if (!dreamDraft.title.trim()) { showToast('Isi Judul Target / Impian dulu ya!'); return; }
+      syncDreamDraftFromDom();
+      if (!String(dreamDraft.title || '').trim()) {
+        showToast('Isi Judul Target / Impian dulu ya!');
+        return;
+      }
       const payload = {
         title: dreamDraft.title.trim(),
         challengeRating: Number(dreamDraft.challengeRating) || 1,
         desireRating: Number(dreamDraft.desireRating) || 1,
         readiness: Math.max(0, Math.min(100, Number(dreamDraft.readiness) || 0)),
-        notes: dreamDraft.notes.trim(),
-        steps: dreamDraft.steps.trim()
+        notes: String(dreamDraft.notes || '').trim(),
+        steps: String(dreamDraft.steps || '').trim()
       };
       if (editingDreamId) {
         const idx = state.dreams.findIndex(x => x.id === editingDreamId);
@@ -3103,7 +2707,7 @@
                   <span>Persiapan Saat Ini</span>
                   <span id="dreamSliderVal" class="text-[#1E3A8A]">${dreamDraft.readiness}%</span>
                 </div>
-                <input type="range" min="0" max="100" value="${dreamDraft.readiness}" oninput="dreamDraft.readiness=Number(this.value);document.getElementById('dreamSliderVal').textContent=this.value+'%';" class="w-full accent-[#1E3A8A] cursor-pointer" />
+                <input id="dreamReadinessInput" type="range" min="0" max="100" value="${dreamDraft.readiness}" oninput="dreamDraft.readiness=Number(this.value);document.getElementById('dreamSliderVal').textContent=this.value+'%';" class="w-full accent-[#1E3A8A] cursor-pointer" />
               </div>
               <div>
                 <div class="flex items-center justify-between mb-1">
@@ -3173,55 +2777,65 @@
     }
 
     function renderApp() {
-      const sbDate = document.getElementById('sidebarDate');
-      if (sbDate) sbDate.textContent = formatShortDate(todayISO());
-
-      const titles = {
-        daily: 'Daftar Harian',
-        'manage-tasks': 'Kelola Data',
-        matrix: 'Matrix Priority',
-        timeline: 'Timeline Kategori',
-        notulensi: 'Notulensi (MoM)',
-        shortcuts: 'Shortcut Link',
-        'pomodoro-study': 'Pomodoro Belajar',
-        'pomodoro-reports': 'Pomodoro Laporan',
-        'pomodoro-stats': 'Statistik',
-        'habit-today': 'Checklist Hari Ini',
-        'habit-manage': 'Kelola Habits',
-        'habit-report': 'Laporan Habit',
-        dreams: 'Dream to Execute'
-      };
-      const mTitle = document.getElementById('mobileHeaderTitle');
-      if (mTitle) mTitle.textContent = titles[state.currentView] || 'Aiko Workspace';
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        const isActive = btn.dataset.view === state.currentView;
-        btn.className = btn.dataset.view === 'dreams'
-          ? `nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition ${isActive ? 'bg-[#FACC15] text-[#1E3A8A] shadow' : 'text-blue-100 hover:bg-blue-800/60'}`
-          : `nav-btn w-full text-left px-3 py-2 rounded-lg transition ${isActive ? 'bg-[#FACC15] text-[#1E3A8A] font-bold shadow' : 'text-blue-100 hover:bg-blue-800/60'}`;
-      });
-
       const container = document.getElementById('appContent');
       if (!container) return;
 
-      switch (state.currentView) {
-        case 'daily': container.innerHTML = renderDailyView(); break;
-        case 'manage-tasks': container.innerHTML = renderManageTasksView(); break;
-        case 'matrix': container.innerHTML = renderMatrixView(); break;
-        case 'timeline': container.innerHTML = renderTimelineView(); break;
-        case 'notulensi': container.innerHTML = renderNotulensiView(); break;
-        case 'shortcuts': container.innerHTML = renderShortcutsView(); break;
-        case 'pomodoro-study': container.innerHTML = renderPomodoroStudyView(); break;
-        case 'pomodoro-reports': container.innerHTML = renderPomodoroReportsView(); break;
-        case 'pomodoro-stats': container.innerHTML = renderPomodoroStatsView(); break;
-        case 'habit-today': container.innerHTML = renderHabitTodayView(); break;
-        case 'habit-manage': container.innerHTML = renderHabitManageView(); break;
-        case 'habit-report': container.innerHTML = renderHabitReportView(); break;
-        case 'dreams': container.innerHTML = renderDreamsView(); break;
-        default: container.innerHTML = renderDailyView(); break;
-      }
+      try {
+        const sbDate = document.getElementById('sidebarDate');
+        if (sbDate) sbDate.textContent = formatShortDate(todayISO());
 
-      updateSyncIndicators();
+        const titles = {
+          daily: 'Daftar Harian',
+          'manage-tasks': 'Kelola Data',
+          matrix: 'Matrix Priority',
+          timeline: 'Timeline Kategori',
+          notulensi: 'Notulensi (MoM)',
+          shortcuts: 'Shortcut Link',
+          'pomodoro-study': 'Pomodoro Belajar',
+          'pomodoro-reports': 'Pomodoro Laporan',
+          'pomodoro-stats': 'Statistik',
+          'habit-today': 'Checklist Hari Ini',
+          'habit-manage': 'Kelola Habits',
+          'habit-report': 'Laporan Habit',
+          dreams: 'Dream to Execute'
+        };
+        const mTitle = document.getElementById('mobileHeaderTitle');
+        if (mTitle) mTitle.textContent = titles[state.currentView] || 'Aiko Workspace';
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isActive = btn.dataset.view === state.currentView;
+          btn.className = btn.dataset.view === 'dreams'
+            ? `nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition ${isActive ? 'bg-[#FACC15] text-[#1E3A8A] shadow' : 'text-blue-100 hover:bg-blue-800/60'}`
+            : `nav-btn w-full text-left px-3 py-2 rounded-lg transition ${isActive ? 'bg-[#FACC15] text-[#1E3A8A] font-bold shadow' : 'text-blue-100 hover:bg-blue-800/60'}`;
+        });
+
+        switch (state.currentView) {
+          case 'daily': container.innerHTML = renderDailyView(); break;
+          case 'manage-tasks': container.innerHTML = renderManageTasksView(); break;
+          case 'matrix': container.innerHTML = renderMatrixView(); break;
+          case 'timeline': container.innerHTML = renderTimelineView(); break;
+          case 'notulensi': container.innerHTML = renderNotulensiView(); break;
+          case 'shortcuts': container.innerHTML = renderShortcutsView(); break;
+          case 'pomodoro-study': container.innerHTML = renderPomodoroStudyView(); break;
+          case 'pomodoro-reports': container.innerHTML = renderPomodoroReportsView(); break;
+          case 'pomodoro-stats': container.innerHTML = renderPomodoroStatsView(); break;
+          case 'habit-today': container.innerHTML = renderHabitTodayView(); break;
+          case 'habit-manage': container.innerHTML = renderHabitManageView(); break;
+          case 'habit-report': container.innerHTML = renderHabitReportView(); break;
+          case 'dreams': container.innerHTML = renderDreamsView(); break;
+          default: container.innerHTML = renderDailyView(); break;
+        }
+
+        updateSyncIndicators();
+      } catch (err) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 border border-red-200 space-y-3">
+            <h2 class="text-lg font-extrabold text-red-600">Terjadi Kendala Saat Memuat Tampilan</h2>
+            <p class="text-xs text-slate-600">${escapeHtml(err && err.message ? err.message : 'Error tidak diketahui')}</p>
+            <button type="button" onclick="state.currentView='daily';renderApp();" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs">Kembali ke Daftar Harian</button>
+          </div>
+        `;
+      }
     }
 
     Object.assign(window, {
@@ -3240,25 +2854,16 @@
       saveGeminiApiKey,
       toggleTaskDone,
       deleteTask,
-      openEditTaskModal,
-      saveEditTask,
       addTaskCategory,
-      openEditTaskCategoryModal,
-      saveEditTaskCategory,
-      deleteTaskCategory,
       addNewTask,
       handleMatrixDragStart,
       handleMatrixDrop,
-      openEditTimelineDateModal,
-      saveEditTimelineDate,
       openNewMomForm,
       editMom,
       saveMom,
       deleteMom,
       viewMom,
       addShortcutItem,
-      openEditShortcutModal,
-      saveEditShortcutItem,
       deleteShortcutItem,
       setPomoMode,
       togglePomoPhase,
@@ -3268,10 +2873,9 @@
       finishPomoSession,
       submitPomoReportForm,
       resetPomoToTimer,
-      openEditPomodoroReportModal,
-      saveEditPomodoroReport,
       viewPomodoroReport,
       deletePomodoroReport,
+      setPomoStatsMode,
       toggleTodayHighlight,
       setTodayHighlightPercent,
       saveTodayHabitLog,
@@ -3279,51 +2883,21 @@
       updateHabitHighlightDraft,
       removeHabitHighlightDraftRow,
       addHabitCategory,
-      openEditHabitCategoryModal,
-      saveEditHabitCategory,
-      deleteHabitCategory,
       addNewHabit,
       deleteHabit,
-      openEditHabitModal,
-      addEditHabitHighlightRow,
-      removeEditHabitHighlightRow,
-      saveEditHabit,
       computeTotalStreak,
-      toggleMonthHabitDay,
-      openHabitDayDetail,
       setHabitReportMode,
       setHabitReportHabit,
       setHabitReportMonth,
       setHabitReportYear,
+      openHabitDayDetail,
+      toggleMonthHabitDay,
+      setDreamStar,
       openNewDreamForm,
       editDream,
       saveDream,
       deleteDream,
       viewDreamModal,
-      get momDraft() { return momDraft; },
-      set momDraft(v) { momDraft = v; },
-      get momFormOpen() { return momFormOpen; },
-      set momFormOpen(v) { momFormOpen = v; },
-      get editingMomId() { return editingMomId; },
-      set editingMomId(v) { editingMomId = v; },
-      get dreamDraft() { return dreamDraft; },
-      set dreamDraft(v) { dreamDraft = v; },
-      get dreamFormOpen() { return dreamFormOpen; },
-      set dreamFormOpen(v) { dreamFormOpen = v; },
-      get editingDreamId() { return editingDreamId; },
-      set editingDreamId(v) { editingDreamId = v; },
-      get pomoStatsMode() { return pomoStatsMode; },
-      set pomoStatsMode(v) { pomoStatsMode = v; },
-      get habitReportMode() { return habitReportMode; },
-      set habitReportMode(v) { habitReportMode = v; },
-      get habitReportHabitId() { return habitReportHabitId; },
-      set habitReportHabitId(v) { habitReportHabitId = v; },
-      get habitReportMonth() { return habitReportMonth; },
-      set habitReportMonth(v) { habitReportMonth = v; },
-      get habitReportYear() { return habitReportYear; },
-      set habitReportYear(v) { habitReportYear = v; },
-      get editHabitHighlightsDraft() { return editHabitHighlightsDraft; },
-      set editHabitHighlightsDraft(v) { editHabitHighlightsDraft = v; },
       renderApp
     });
 
@@ -3335,20 +2909,32 @@
       updateSyncIndicators('Offline Lokal');
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && navigator.onLine && cloudDb) {
-        forceSyncNow();
+      if (document.visibilityState === 'visible') {
+        syncPomoElapsedFromClock();
+        renderApp();
+        if (navigator.onLine && cloudDb) {
+          forceSyncNow();
+        }
       }
     });
 
-    renderApp();
-    hydrateFromIndexedDbIfNewer();
-    initFirebaseSync();
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const localSaved = readLocalSafely();
+        if (localSaved) {
+          state = mergePreservingLocalData(getDefaultState(), localSaved);
+        }
+      } catch (e) {}
+      renderApp();
+      hydrateFromIndexedDbIfNewer();
+      initFirebaseSync();
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function(err) {
-        console.log('Service Worker gagal terdaftar:', err);
-      });
-    }
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function(err) {
+          console.log('Service Worker gagal terdaftar:', err);
+        });
+      }
+    });
   </script>
 </body>
 </html>
