@@ -487,7 +487,7 @@
       if (!idbSnap || typeof idbSnap !== 'object') return;
       const idbTs = Number(idbSnap.updatedAt || 0);
       const curTs = Number(state.updatedAt || 0);
-      if (idbTs > curTs) {
+      if (idbTs > curTs || countMeaningfulItems(idbSnap) > countMeaningfulItems(state)) {
         state = mergePreservingLocalData(state, idbSnap);
         writeLocalSafely(state);
         renderApp();
@@ -523,7 +523,7 @@
         return Promise.resolve(false);
       }
       if (countMeaningfulItems(dataObj) === 0) {
-        if (showFeedback) showToast('Data kosong tidak dikirim ke Cloud agar data perangkat lain aman');
+        if (showFeedback) showToast('Data kosong tidak dikirim ke Cloud agar data Tablet aman');
         return Promise.resolve(false);
       }
       try {
@@ -555,32 +555,40 @@
       state.lastModifiedBy = CLIENT_DEVICE_ID;
       lastLocalWriteAt = nowTs;
       writeLocalSafely(state);
-      pushToFirestore(state, false);
+      if (countMeaningfulItems(state) > 0) {
+        pushToFirestore(state, false);
+      }
     }
 
     function applyRemoteState(remote, forceApply = false) {
       if (!remote || typeof remote !== 'object') return false;
       const remoteTs = Number(remote.updatedAt || 0);
       const localTs = Number(state.updatedAt || 0);
+      const remoteCount = countMeaningfulItems(remote);
+      const localCount = countMeaningfulItems(state);
       const isFromThisDevice = remote.lastModifiedBy === CLIENT_DEVICE_ID;
 
-      if (countMeaningfulItems(remote) === 0 && countMeaningfulItems(state) > 0) {
+      // Proteksi Utama: Jangan pernah timpa data lokal yang berisi dengan data cloud yang kosong
+      if (remoteCount === 0 && localCount > 0) {
         return false;
       }
 
-      if (!forceApply && isFromThisDevice && (Date.now() - lastLocalWriteAt) < 1500) return false;
-      if (!forceApply && !isFromThisDevice && remoteTs <= localTs) return false;
+      // Jika lokal kosong tapi cloud punya data, WAJIB langsung tarik dari cloud
+      const shouldPullBecauseLocalEmpty = localCount === 0 && remoteCount > 0;
+
+      if (!forceApply && !shouldPullBecauseLocalEmpty && isFromThisDevice && (Date.now() - lastLocalWriteAt) < 1500) return false;
+      if (!forceApply && !shouldPullBecauseLocalEmpty && !isFromThisDevice && remoteTs <= localTs && remoteCount <= localCount) return false;
 
       const keepView = state.currentView;
       const merged = mergePreservingLocalData(state, {
         ...remote,
         currentView: keepView || remote.currentView || 'daily',
-        updatedAt: remoteTs || Date.now()
+        updatedAt: Math.max(remoteTs, localTs) || Date.now()
       });
 
       const prevJson = JSON.stringify({ ...state, currentView: undefined, updatedAt: undefined, lastModifiedBy: undefined });
       const nextJson = JSON.stringify({ ...merged, currentView: undefined, updatedAt: undefined, lastModifiedBy: undefined });
-      if (!forceApply && prevJson === nextJson) return false;
+      if (!forceApply && !shouldPullBecauseLocalEmpty && prevJson === nextJson) return false;
 
       state = merged;
       writeLocalSafely(state);
@@ -602,15 +610,25 @@
       try {
         const docRef = doc(cloudDb, 'aiko_workspaces', SHARED_DOC_ID);
         const snap = await getDoc(docRef);
+        const localCount = countMeaningfulItems(state);
+
         if (snap.exists()) {
           const remote = snap.data();
+          const remoteCount = countMeaningfulItems(remote);
           const remoteTs = Number(remote.updatedAt || 0);
           const localTs = Number(state.updatedAt || 0);
-          if (remoteTs > localTs && remote.lastModifiedBy !== CLIENT_DEVICE_ID) {
+
+          // Jika HP kosong atau Cloud punya lebih banyak/lebih baru item, TARIK dulu dari Cloud!
+          if ((localCount === 0 && remoteCount > 0) || (remoteCount > localCount) || (remoteTs > localTs && remote.lastModifiedBy !== CLIENT_DEVICE_ID)) {
             applyRemoteState(remote, true);
-            showToast('Data terbaru dari perangkat lain berhasil ditarik!');
+            showToast('Data terbaru dari Cloud berhasil dipulihkan!');
             return;
           }
+        }
+
+        if (localCount === 0) {
+          showToast('Belum ada data di HP maupun Cloud untuk dikirim.');
+          return;
         }
         await pushToFirestore(state, true);
       } catch (e) {
@@ -638,16 +656,19 @@
           const docRef = doc(db, 'aiko_workspaces', SHARED_DOC_ID);
 
           getDoc(docRef).then((snap) => {
+            const localCount = countMeaningfulItems(state);
             if (snap.exists()) {
               const remote = snap.data();
+              const remoteCount = countMeaningfulItems(remote);
               const remoteTs = Number(remote.updatedAt || 0);
               const localTs = Number(state.updatedAt || 0);
-              if (remoteTs > localTs) {
+
+              if ((localCount === 0 && remoteCount > 0) || remoteCount > localCount || remoteTs > localTs) {
                 applyRemoteState(remote, true);
-              } else if (localTs > remoteTs && navigator.onLine) {
+              } else if (localCount > 0 && localTs > remoteTs && navigator.onLine) {
                 pushToFirestore(state, false);
               }
-            } else if (navigator.onLine) {
+            } else if (localCount > 0 && navigator.onLine) {
               pushToFirestore(state, false);
             }
           }).catch(() => {});
@@ -1551,6 +1572,13 @@
         .filter(b => b.date > today)
         .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
 
+      const groupedUpcoming = {};
+      upcomingBlocks.forEach(b => {
+        if (!groupedUpcoming[b.date]) groupedUpcoming[b.date] = [];
+        groupedUpcoming[b.date].push(b);
+      });
+      const upcomingDates = Object.keys(groupedUpcoming).sort();
+
       const totalBlockedMin = todayBlocks.reduce((acc, b) => acc + (Number(b.durationMinutes) || 0), 0);
       const freeHours = Math.max(0, 24 - totalBlockedMin / 60).toFixed(1).replace('.0', '');
 
@@ -1593,7 +1621,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Jadwal &amp; Time Blocking</h2>
-              <p class="text-sm text-slate-500">Tekan jam (` + '`00:00`' + ` – ` + '`23:00`' + `) untuk menambah jadwal dari Habit/Tugas. Geser blok untuk pindah jam.</p>
+              <p class="text-sm text-slate-500">Tekan jam (00:00 – 23:00) untuk menambah jadwal dari Habit/Tugas. Geser blok untuk pindah jam.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
               <span class="px-3 py-1.5 rounded-full bg-blue-50 text-[#1E3A8A]">Terjadwal: ${formatDurationLabel(totalBlockedMin)}</span>
@@ -1615,9 +1643,12 @@
           </section>
 
           <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-            <div>
-              <h3 class="font-extrabold text-[#1E3A8A] text-base">Jadwal Hari Lain / Mendatang</h3>
-              <p class="text-xs text-slate-500">Catat event atau rencana untuk tanggal lain. Saat harinya tiba, jadwal akan otomatis masuk ke blocking harian.</p>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="font-extrabold text-[#1E3A8A] text-base">Jadwal Hari Lain / Mendatang</h3>
+                <p class="text-xs text-slate-500">Catat event atau rencana untuk tanggal lain. Daftar dikelompokkan otomatis per tanggal.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A] text-xs font-bold">${upcomingDates.length} tanggal beragenda</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
@@ -1655,19 +1686,32 @@
               <button type="button" onclick="addFutureTimeBlockFromForm()" class="px-4 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">+ Simpan</button>
             </div>
 
-            <div class="space-y-2 pt-2 border-t border-slate-100">
-              ${upcomingBlocks.length ? upcomingBlocks.map(b => `
-                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                  <div>
-                    <div class="font-bold text-slate-800">${escapeHtml(b.title)}</div>
-                    <div class="text-slate-500">${formatDateDDMMYYYY(b.date)} • ${b.startTime} – ${computeEndTimeLabel(b.startTime, b.durationMinutes)} (${formatDurationLabel(b.durationMinutes)})</div>
+            <div class="space-y-3 pt-2 border-t border-slate-100">
+              ${upcomingDates.length ? upcomingDates.map(dKey => {
+                const items = groupedUpcoming[dKey];
+                return `
+                  <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="px-3.5 py-2 bg-slate-100 flex items-center justify-between gap-2">
+                      <span class="font-extrabold text-xs text-[#1E3A8A]">${formatDateDDMMYYYY(dKey)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-white text-[#1E3A8A] border border-slate-200 text-[10px] font-bold">${items.length} agenda</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 bg-white">
+                      ${items.map(b => `
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                          <div>
+                            <div class="font-bold text-slate-800">${escapeHtml(b.title)}</div>
+                            <div class="text-slate-500">${b.startTime} – ${computeEndTimeLabel(b.startTime, b.durationMinutes)} (${formatDurationLabel(b.durationMinutes)})</div>
+                          </div>
+                          <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="openTimeBlockModal('${b.date}', 9, '${b.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] font-bold">Edit</button>
+                            <button type="button" onclick="deleteTimeBlock('${b.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 font-bold">Hapus</button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="openTimeBlockModal('${b.date}', 9, '${b.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] font-bold">Edit</button>
-                    <button type="button" onclick="deleteTimeBlock('${b.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 font-bold">Hapus</button>
-                  </div>
-                </div>
-              `).join('') : `<p class="text-xs text-slate-400">Belum ada jadwal mendatang tersimpan.</p>`}
+                `;
+              }).join('') : `<p class="text-xs text-slate-400">Belum ada jadwal mendatang tersimpan.</p>`}
             </div>
           </section>
         </div>
