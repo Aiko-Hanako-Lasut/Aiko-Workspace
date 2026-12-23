@@ -76,6 +76,7 @@
           <button type="button" data-view="manage-tasks" onclick="navigate('manage-tasks')" class="nav-btn w-full text-left px-3 py-2 rounded-lg transition">Kelola Data</button>
           <button type="button" data-view="matrix" onclick="navigate('matrix')" class="nav-btn w-full text-left px-3 py-2 rounded-lg transition">Matrix Priority</button>
           <button type="button" data-view="timeline" onclick="navigate('timeline')" class="nav-btn w-full text-left px-3 py-2 rounded-lg transition">Timeline Kategori</button>
+          <button type="button" data-view="time-blocking" onclick="navigate('time-blocking')" class="nav-btn w-full text-left px-3 py-2 rounded-lg transition">Jadwal &amp; Blocking</button>
           <button type="button" data-view="notulensi" onclick="navigate('notulensi')" class="nav-btn w-full text-left px-3 py-2 rounded-lg transition">Notulensi (MoM)</button>
           <button type="button" data-view="shortcuts" onclick="navigate('shortcuts')" class="nav-btn w-full text-left px-3 py-2 rounded-lg transition">Shortcut Link</button>
         </div>
@@ -112,7 +113,7 @@
 
     <div class="p-4 border-t border-blue-800/70 text-[11px] text-blue-200 flex items-center justify-between gap-2">
       <span id="sidebarSyncStatus" class="flex items-center gap-1.5 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> Tersimpan Offline</span>
-      <span id="sidebarDate" class="font-semibold whitespace-nowrap">20-12-2026</span>
+      <span id="sidebarDate" class="font-semibold whitespace-nowrap">23-12-2026</span>
     </div>
   </aside>
 
@@ -200,6 +201,7 @@
       if (!obj || typeof obj !== 'object') return 0;
       const arrCount =
         (Array.isArray(obj.tasks) ? obj.tasks.length : 0) +
+        (Array.isArray(obj.timeBlocks) ? obj.timeBlocks.length : 0) +
         (Array.isArray(obj.moms) ? obj.moms.length : 0) +
         (Array.isArray(obj.shortcuts) ? obj.shortcuts.length : 0) +
         (Array.isArray(obj.pomodoroReports) ? obj.pomodoroReports.length : 0) +
@@ -292,6 +294,7 @@
         currentView: 'daily',
         taskCategories: ['Pribadi', 'Daftar Pekerjaan', 'HOUSE ILMU', 'Personal Branding', 'TOEFL Preparation', 'UVICS', 'Kuliah', 'Organisasi'],
         tasks: [],
+        timeBlocks: [],
         moms: [],
         shortcuts: [],
         pomodoroReports: [],
@@ -335,7 +338,6 @@
       const base = { ...getDefaultState(), ...(baseObj || {}) };
       if (!incomingObj || typeof incomingObj !== 'object') return base;
 
-      // Cegah snapshot yang lebih kosong menimpa data yang sudah berisi banyak item
       const baseItems = countMeaningfulItems(base);
       const incomingItems = countMeaningfulItems(incomingObj);
       if (baseItems > 0 && incomingItems === 0) {
@@ -351,6 +353,9 @@
         tasks: Array.isArray(incomingObj.tasks) && incomingObj.tasks.length
           ? incomingObj.tasks
           : (Array.isArray(base.tasks) ? base.tasks : []),
+        timeBlocks: Array.isArray(incomingObj.timeBlocks) && incomingObj.timeBlocks.length
+          ? incomingObj.timeBlocks
+          : (Array.isArray(base.timeBlocks) ? base.timeBlocks : []),
         moms: Array.isArray(incomingObj.moms) && incomingObj.moms.length
           ? incomingObj.moms
           : (Array.isArray(base.moms) ? base.moms : []),
@@ -452,7 +457,6 @@
 
         if (!candidates.length) return null;
 
-        // Pilih snapshot dengan jumlah data terbanyak, lalu yang paling baru
         candidates.sort((a, b) => {
           const diffItems = countMeaningfulItems(b) - countMeaningfulItems(a);
           if (diffItems !== 0) return diffItems;
@@ -518,7 +522,6 @@
         if (showFeedback) showToast('Sedang offline — data tersimpan di perangkat ini');
         return Promise.resolve(false);
       }
-      // Jangan kirim data kosong ke Firestore jika perangkat ini tidak punya item sama sekali
       if (countMeaningfulItems(dataObj) === 0) {
         if (showFeedback) showToast('Data kosong tidak dikirim ke Cloud agar data perangkat lain aman');
         return Promise.resolve(false);
@@ -561,7 +564,6 @@
       const localTs = Number(state.updatedAt || 0);
       const isFromThisDevice = remote.lastModifiedBy === CLIENT_DEVICE_ID;
 
-      // Jangan biarkan data cloud yang kosong menimpa data lokal yang sudah berisi
       if (countMeaningfulItems(remote) === 0 && countMeaningfulItems(state) > 0) {
         return false;
       }
@@ -677,6 +679,8 @@
 
     let sidebarMinimizedDesktop = false;
     let draggedTaskId = null;
+    let draggedTimeBlockId = null;
+    let habitChecklistTarget = 'today'; // 'today' | 'yesterday'
     let momFormOpen = false;
     let editingMomId = null;
     let momDraft = {};
@@ -695,7 +699,6 @@
       { label: 'Penuh', color: '#1e3a8a' }
     ];
     let inlineStylusState = {};
-    let editHabitHighlightsDraft = [];
 
     let pomo = {
       mode: 'classic',
@@ -1004,7 +1007,7 @@
         return;
       }
 
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       if (btn) {
         btn.disabled = true;
@@ -1030,7 +1033,14 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) errMsg = errJson.error.message;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
         const json = await res.json();
         const transcribed = (json?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
         if (!transcribed) {
@@ -1043,7 +1053,8 @@
         if (wrap) wrap.classList.add('hidden');
         showToast('Tulisan berhasil dikonversi ke teks!');
       } catch (e) {
-        showToast('Gagal konversi — cek kembali Gemini API Key atau koneksi.');
+        const detail = (e && e.message) ? String(e.message).slice(0, 80) : 'Cek koneksi / API Key';
+        showToast(`Gagal konversi: ${detail}`);
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -1357,6 +1368,308 @@
               `;
             }).join('') || `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-400 border border-slate-200">Belum ada tugas aktif.</div>`}
           </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // JADWAL & TIME BLOCKING (00:00 - 23:00)
+    // ==========================================
+    function formatDurationLabel(totalMin) {
+      const mins = Math.max(0, Number(totalMin) || 0);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h > 0 && m > 0) return `${h}j ${m}m`;
+      if (h > 0) return `${h} jam`;
+      return `${m} mnt`;
+    }
+
+    function computeEndTimeLabel(startHHMM, durationMin) {
+      const parts = String(startHHMM || '00:00').split(':').map(Number);
+      const startTotal = (parts[0] || 0) * 60 + (parts[1] || 0);
+      const endTotal = Math.min(24 * 60, startTotal + (Number(durationMin) || 60));
+      const eh = Math.floor(endTotal / 60) % 24;
+      const em = endTotal % 60;
+      return `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+    }
+
+    function openTimeBlockModal(dateStr, startHour, blockId = '') {
+      if (!Array.isArray(state.timeBlocks)) state.timeBlocks = [];
+      const existing = blockId ? state.timeBlocks.find(b => b.id === blockId) : null;
+      const targetDate = existing ? existing.date : (dateStr || todayISO());
+      const defaultStart = existing ? existing.startTime : `${String(startHour || 0).padStart(2, '0')}:00`;
+      const durMin = existing ? (Number(existing.durationMinutes) || 60) : 60;
+      const durH = Math.floor(durMin / 60);
+      const durM = durMin % 60;
+
+      const taskOptions = (state.tasks || []).filter(t => !t.done).map(t =>
+        `<option value="task::${escapeHtml(t.title)}">[Tugas] ${escapeHtml(t.title)} (${escapeHtml(t.category)})</option>`
+      ).join('');
+      const habitOptions = (state.habits || []).map(h =>
+        `<option value="habit::${escapeHtml(h.name)}">[Habit] ${escapeHtml(h.name)} (${escapeHtml(h.category)})</option>`
+      ).join('');
+
+      openDetailModal(
+        existing ? 'Edit Jadwal Blocking' : `Tambah Jadwal — ${formatDateDDMMYYYY(targetDate)}`,
+        `
+          <div class="space-y-4 text-sm">
+            <div>
+              <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Ambil dari Habit / Tugas (Opsional)</label>
+              <select id="tbSourceSelect" onchange="if(this.value){const v=this.value.split('::');document.getElementById('tbTitleInput').value=v[1]||'';document.getElementById('tbTypeInput').value=v[0]||'custom';}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                <option value="">-- Pilih dari Habit atau Tugas, atau ketik manual --</option>
+                ${habitOptions}
+                ${taskOptions}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Kegiatan Apa?</label>
+              <input id="tbTitleInput" type="text" value="${escapeHtml(existing ? existing.title : '')}" placeholder="Contoh: Belajar TOEFL / Running / Meeting..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold" />
+              <input id="tbTypeInput" type="hidden" value="${escapeHtml(existing ? (existing.sourceType || 'custom') : 'custom')}" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Tanggal</label>
+                <input id="tbDateInput" type="date" value="${escapeHtml(targetDate)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Mulai Jam Berapa?</label>
+                <input id="tbStartInput" type="time" value="${escapeHtml(defaultStart)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Durasi (Jam)</label>
+                <input id="tbDurHoursInput" type="number" min="0" max="24" value="${durH}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#1E3A8A] mb-1">Durasi (Menit)</label>
+                <input id="tbDurMinsInput" type="number" min="0" max="59" step="5" value="${durM}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+              </div>
+            </div>
+          </div>
+        `,
+        `
+          ${existing ? `<button type="button" onclick="deleteTimeBlock('${existing.id}')" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-xs mr-auto hover:bg-red-100">Hapus</button>` : ''}
+          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
+          <button type="button" onclick="saveTimeBlock('${existing ? existing.id : ''}')" class="px-5 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan Jadwal</button>
+        `
+      );
+    }
+
+    function saveTimeBlock(existingId = '') {
+      const titleEl = document.getElementById('tbTitleInput');
+      const title = titleEl ? titleEl.value.trim() : '';
+      if (!title) {
+        showToast('Isi nama kegiatannya dulu ya!');
+        return;
+      }
+      const date = (document.getElementById('tbDateInput')?.value || todayISO()).trim();
+      const startTime = (document.getElementById('tbStartInput')?.value || '08:00').trim();
+      const durH = Math.max(0, Number(document.getElementById('tbDurHoursInput')?.value) || 0);
+      const durM = Math.max(0, Number(document.getElementById('tbDurMinsInput')?.value) || 0);
+      const durationMinutes = Math.max(15, durH * 60 + durM);
+      const sourceType = (document.getElementById('tbTypeInput')?.value || 'custom').trim();
+
+      if (!Array.isArray(state.timeBlocks)) state.timeBlocks = [];
+
+      if (existingId) {
+        const idx = state.timeBlocks.findIndex(b => b.id === existingId);
+        if (idx !== -1) {
+          state.timeBlocks[idx] = { ...state.timeBlocks[idx], title, date, startTime, durationMinutes, sourceType };
+        }
+      } else {
+        state.timeBlocks.push({
+          id: 'tb' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          title,
+          date,
+          startTime,
+          durationMinutes,
+          sourceType
+        });
+      }
+      saveState();
+      closeDetailModal();
+      renderApp();
+      showToast(existingId ? 'Jadwal diperbarui!' : 'Jadwal ditambahkan!');
+    }
+
+    function deleteTimeBlock(id) {
+      state.timeBlocks = (state.timeBlocks || []).filter(b => b.id !== id);
+      saveState();
+      closeDetailModal();
+      renderApp();
+      showToast('Jadwal dihapus');
+    }
+
+    function addFutureTimeBlockFromForm() {
+      const title = (document.getElementById('futureTbTitle')?.value || '').trim();
+      if (!title) { showToast('Isi nama kegiatan / event dulu ya!'); return; }
+      const date = document.getElementById('futureTbDate')?.value || addDaysISO(1);
+      const startTime = document.getElementById('futureTbStart')?.value || '09:00';
+      const durH = Math.max(0, Number(document.getElementById('futureTbDurH')?.value) || 1);
+      const durM = Math.max(0, Number(document.getElementById('futureTbDurM')?.value) || 0);
+      const sourceType = document.getElementById('futureTbSource')?.value || 'custom';
+
+      if (!Array.isArray(state.timeBlocks)) state.timeBlocks = [];
+      state.timeBlocks.push({
+        id: 'tb' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title,
+        date,
+        startTime,
+        durationMinutes: Math.max(15, durH * 60 + durM),
+        sourceType
+      });
+      saveState();
+      renderApp();
+      showToast('Jadwal hari lain tersimpan! Akan otomatis muncul saat harinya tiba.');
+    }
+
+    function handleTimeBlockDragStart(e, id) {
+      draggedTimeBlockId = id;
+      if (e.dataTransfer) e.dataTransfer.setData('text/plain', id);
+    }
+
+    function handleTimeBlockDrop(e, targetHour) {
+      e.preventDefault();
+      const id = (e.dataTransfer && e.dataTransfer.getData('text/plain')) || draggedTimeBlockId;
+      draggedTimeBlockId = null;
+      const b = (state.timeBlocks || []).find(x => x.id === id);
+      if (!b) return;
+      const mins = String(b.startTime || '00:00').split(':')[1] || '00';
+      b.startTime = `${String(targetHour).padStart(2, '0')}:${mins}`;
+      b.date = todayISO();
+      saveState();
+      renderApp();
+      showToast(`Jadwal dipindahkan ke jam ${b.startTime}`);
+    }
+
+    function renderTimeBlockingView() {
+      const today = todayISO();
+      const allBlocks = Array.isArray(state.timeBlocks) ? state.timeBlocks : [];
+      const todayBlocks = allBlocks.filter(b => b.date === today);
+      const upcomingBlocks = allBlocks
+        .filter(b => b.date > today)
+        .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+
+      const totalBlockedMin = todayBlocks.reduce((acc, b) => acc + (Number(b.durationMinutes) || 0), 0);
+      const freeHours = Math.max(0, 24 - totalBlockedMin / 60).toFixed(1).replace('.0', '');
+
+      const sourceQuickOpts = [
+        ...(state.habits || []).map(h => `<option value="habit::${escapeHtml(h.name)}">[Habit] ${escapeHtml(h.name)}</option>`),
+        ...(state.tasks || []).filter(t => !t.done).map(t => `<option value="task::${escapeHtml(t.title)}">[Tugas] ${escapeHtml(t.title)}</option>`)
+      ].join('');
+
+      const hoursHtml = Array.from({ length: 24 }, (_, hr) => {
+        const hh = String(hr).padStart(2, '0');
+        const hourBlocks = todayBlocks.filter(b => parseInt(String(b.startTime || '00:00').split(':')[0], 10) === hr);
+        return `
+          <div ondragover="event.preventDefault()" ondrop="handleTimeBlockDrop(event, ${hr})" onclick="openTimeBlockModal('${today}', ${hr})" class="flex items-stretch border-b border-slate-200 hover:bg-blue-50/40 cursor-pointer transition min-h-[48px]">
+            <div class="w-16 sm:w-20 shrink-0 px-2.5 py-2.5 text-xs font-extrabold text-slate-500 border-r border-slate-200 bg-slate-50/70 flex items-start justify-end">${hh}:00</div>
+            <div class="flex-1 p-1.5 flex flex-col gap-1.5">
+              ${hourBlocks.map(b => {
+                const bg = b.sourceType === 'habit'
+                  ? 'bg-[#FACC15] text-[#1E3A8A] border-amber-400'
+                  : b.sourceType === 'task'
+                    ? 'bg-[#1E3A8A] text-white border-blue-900'
+                    : 'bg-emerald-600 text-white border-emerald-700';
+                const endLabel = computeEndTimeLabel(b.startTime, b.durationMinutes);
+                return `
+                  <div draggable="true" ondragstart="event.stopPropagation();handleTimeBlockDragStart(event, '${b.id}')" onclick="event.stopPropagation();openTimeBlockModal('${b.date}', ${hr}, '${b.id}')" class="px-3 py-2 rounded-xl border shadow-sm flex flex-wrap items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${bg}">
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-xs leading-snug">${escapeHtml(b.title)}</div>
+                      <div class="text-[10px] opacity-90 font-semibold">${b.startTime} – ${endLabel} • ${formatDurationLabel(b.durationMinutes)}</div>
+                    </div>
+                    <span class="text-[10px] font-bold opacity-80">↕ Drag</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Jadwal &amp; Time Blocking</h2>
+              <p class="text-sm text-slate-500">Tekan jam (` + '`00:00`' + ` – ` + '`23:00`' + `) untuk menambah jadwal dari Habit/Tugas. Geser blok untuk pindah jam.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+              <span class="px-3 py-1.5 rounded-full bg-blue-50 text-[#1E3A8A]">Terjadwal: ${formatDurationLabel(totalBlockedMin)}</span>
+              <span class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700">Sisa Luang: ~${freeHours} jam</span>
+            </div>
+          </div>
+
+          <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 bg-[#1E3A8A] text-white flex flex-wrap items-center justify-between gap-2">
+              <div class="font-extrabold text-sm">Hari Ini — ${formatDateDDMMYYYY(today)}</div>
+              <button type="button" onclick="openTimeBlockModal('${today}', 8)" class="px-3 py-1 rounded-lg bg-[#FACC15] text-[#1E3A8A] font-extrabold text-xs hover:brightness-95">+ Tambah Blok</button>
+            </div>
+            <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#1E3A8A]"></span>Tugas</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#FACC15] border border-amber-400"></span>Habit</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Event / Lainnya</span>
+            </div>
+            <div class="max-h-[600px] overflow-y-auto">${hoursHtml}</div>
+          </section>
+
+          <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+            <div>
+              <h3 class="font-extrabold text-[#1E3A8A] text-base">Jadwal Hari Lain / Mendatang</h3>
+              <p class="text-xs text-slate-500">Catat event atau rencana untuk tanggal lain. Saat harinya tiba, jadwal akan otomatis masuk ke blocking harian.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Ambil dari Habit / Tugas (Opsional)</label>
+                <select onchange="if(this.value){const v=this.value.split('::');document.getElementById('futureTbTitle').value=v[1]||'';document.getElementById('futureTbSource').value=v[0]||'custom';}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white">
+                  <option value="">-- Pilih atau tulis manual di kanan --</option>
+                  ${sourceQuickOpts}
+                </select>
+                <input id="futureTbSource" type="hidden" value="custom" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Kegiatan / Event</label>
+                <input id="futureTbTitle" type="text" placeholder="Contoh: Presentasi Organisasi..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal</label>
+                <input id="futureTbDate" type="date" value="${addDaysISO(1)}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Jam Mulai</label>
+                <input id="futureTbStart" type="time" value="09:00" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
+              </div>
+              <div class="flex gap-1.5">
+                <div class="flex-1">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Jam</label>
+                  <input id="futureTbDurH" type="number" min="0" max="24" value="1" class="w-full border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white" />
+                </div>
+                <div class="flex-1">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Mnt</label>
+                  <input id="futureTbDurM" type="number" min="0" max="59" step="5" value="0" class="w-full border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white" />
+                </div>
+              </div>
+              <button type="button" onclick="addFutureTimeBlockFromForm()" class="px-4 py-2.5 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">+ Simpan</button>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+              ${upcomingBlocks.length ? upcomingBlocks.map(b => `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <div>
+                    <div class="font-bold text-slate-800">${escapeHtml(b.title)}</div>
+                    <div class="text-slate-500">${formatDateDDMMYYYY(b.date)} • ${b.startTime} – ${computeEndTimeLabel(b.startTime, b.durationMinutes)} (${formatDurationLabel(b.durationMinutes)})</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="openTimeBlockModal('${b.date}', 9, '${b.id}')" class="px-3 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] font-bold">Edit</button>
+                    <button type="button" onclick="deleteTimeBlock('${b.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 font-bold">Hapus</button>
+                  </div>
+                </div>
+              `).join('') : `<p class="text-xs text-slate-400">Belum ada jadwal mendatang tersimpan.</p>`}
+            </div>
+          </section>
         </div>
       `;
     }
@@ -2087,21 +2400,34 @@
       `;
     }
 
-    function getTodayHabitDraft(h) {
-      const dateStr = todayISO();
-      if (todayChecklistDraft[h.id]) return todayChecklistDraft[h.id];
+    // ==========================================
+    // HABIT CHECKLIST (HARI INI & KEMARIN)
+    // ==========================================
+    function getActiveChecklistDate() {
+      return habitChecklistTarget === 'yesterday' ? addDaysISO(-1) : todayISO();
+    }
+
+    function setHabitChecklistTarget(target) {
+      habitChecklistTarget = target === 'yesterday' ? 'yesterday' : 'today';
+      renderApp();
+    }
+
+    function getHabitDraftForDate(h, dateStr) {
+      const key = `${h.id}__${dateStr}`;
+      if (todayChecklistDraft[key]) return todayChecklistDraft[key];
       const existing = state.habitLogs[h.id] && state.habitLogs[h.id][dateStr];
-      todayChecklistDraft[h.id] = {
+      todayChecklistDraft[key] = {
         selections: existing && existing.selections ? existing.selections.map(s => ({ ...s })) : [],
         note: (existing && existing.note) || ''
       };
-      return todayChecklistDraft[h.id];
+      return todayChecklistDraft[key];
     }
 
     function toggleTodayHighlight(habitId, hlId, label, color) {
       const h = state.habits.find(x => x.id === habitId);
       if (!h) return;
-      const d = getTodayHabitDraft(h);
+      const dateStr = getActiveChecklistDate();
+      const d = getHabitDraftForDate(h, dateStr);
       const idx = d.selections.findIndex(s => s.highlightId === hlId);
       if (idx >= 0) d.selections.splice(idx, 1);
       else d.selections.push({ highlightId: hlId, label, color, percent: 100 });
@@ -2111,7 +2437,8 @@
     function setTodayHighlightPercent(habitId, hlId, pct) {
       const h = state.habits.find(x => x.id === habitId);
       if (!h) return;
-      const d = getTodayHabitDraft(h);
+      const dateStr = getActiveChecklistDate();
+      const d = getHabitDraftForDate(h, dateStr);
       let sel = d.selections.find(s => s.highlightId === hlId);
       if (!sel) {
         const hl = h.highlights.find(x => x.id === hlId);
@@ -2127,10 +2454,10 @@
     function saveTodayHabitLog(habitId) {
       const h = state.habits.find(x => x.id === habitId);
       if (!h) return;
-      const d = getTodayHabitDraft(h);
+      const dateStr = getActiveChecklistDate();
+      const d = getHabitDraftForDate(h, dateStr);
       const noteEl = document.getElementById(`habitNote-${habitId}`);
       if (noteEl) d.note = noteEl.value;
-      const dateStr = todayISO();
       if (!state.habitLogs[habitId]) state.habitLogs[habitId] = {};
       const sorted = [...d.selections].sort((a, b) => b.percent - a.percent);
       state.habitLogs[habitId][dateStr] = {
@@ -2139,11 +2466,13 @@
       };
       saveState();
       renderApp();
-      showToast(`Checklist "${h.name}" tersimpan!`);
+      const labelDay = habitChecklistTarget === 'yesterday' ? 'kemarin' : 'hari ini';
+      showToast(`Checklist "${h.name}" (${labelDay}) tersimpan!`);
     }
 
     function renderHabitTodayView() {
-      const dateStr = todayISO();
+      const dateStr = getActiveChecklistDate();
+      const isYesterday = habitChecklistTarget === 'yesterday';
       const unfilled = [];
       const filled = [];
       state.habits.forEach(h => {
@@ -2153,7 +2482,7 @@
       });
 
       const renderCard = (h) => {
-        const d = getTodayHabitDraft(h);
+        const d = getHabitDraftForDate(h, dateStr);
         const isFilled = Boolean(state.habitLogs[h.id] && state.habitLogs[h.id][dateStr] && state.habitLogs[h.id][dateStr].selections && state.habitLogs[h.id][dateStr].selections.length);
         return `
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
@@ -2186,9 +2515,9 @@
               }).join('')}
             </div>
             <div class="pt-1 space-y-1.5">
-              <label class="text-xs font-bold text-slate-600">Catatan Pribadi Hari Ini</label>
+              <label class="text-xs font-bold text-slate-600">Catatan Pribadi (${isYesterday ? 'Kemarin' : 'Hari Ini'})</label>
               <div class="flex flex-col sm:flex-row gap-2">
-                <input id="habitNote-${h.id}" type="text" value="${escapeHtml(d.note)}" placeholder="Tulis catatan kecil untuk habit ini hari ini..." class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+                <input id="habitNote-${h.id}" type="text" value="${escapeHtml(d.note)}" placeholder="Tulis catatan kecil untuk habit ini..." class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
                 <button type="button" onclick="saveTodayHabitLog('${h.id}')" class="px-4 py-2 rounded-xl bg-[#1E3A8A] text-white font-bold text-xs hover:bg-blue-900">Simpan</button>
               </div>
             </div>
@@ -2198,16 +2527,19 @@
 
       return `
         <div class="space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Checklist Hari Ini</h2>
+              <h2 class="text-2xl font-extrabold text-[#1E3A8A]">Checklist ${isYesterday ? 'Kemarin' : 'Hari Ini'}</h2>
               <p class="text-sm text-slate-500">${formatDateDDMMYYYY(dateStr)}</p>
             </div>
-            <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-[#1E3A8A]">Blue • White • Yellow</span>
+            <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 text-xs font-extrabold shadow-sm">
+              <button type="button" onclick="setHabitChecklistTarget('yesterday')" class="px-3.5 py-2 rounded-lg transition ${isYesterday ? 'bg-[#1E3A8A] text-white' : 'text-slate-600 hover:bg-slate-100'}">Kemarin</button>
+              <button type="button" onclick="setHabitChecklistTarget('today')" class="px-3.5 py-2 rounded-lg transition ${!isYesterday ? 'bg-[#1E3A8A] text-white' : 'text-slate-600 hover:bg-slate-100'}">Hari Ini</button>
+            </div>
           </div>
           <section class="space-y-3">
             <h3 class="font-extrabold text-amber-600 text-sm uppercase">Belum Diisi (${unfilled.length})</h3>
-            <div class="space-y-3">${unfilled.length ? unfilled.map(renderCard).join('') : `<div class="bg-white rounded-2xl p-4 text-xs text-slate-500 border border-slate-200">Semua habit hari ini sudah diisi! Hebat Aiko 🎉</div>`}</div>
+            <div class="space-y-3">${unfilled.length ? unfilled.map(renderCard).join('') : `<div class="bg-white rounded-2xl p-4 text-xs text-slate-500 border border-slate-200">Semua habit ${isYesterday ? 'kemarin' : 'hari ini'} sudah diisi! Hebat Aiko 🎉</div>`}</div>
           </section>
           <section class="space-y-3">
             <h3 class="font-extrabold text-[#1E3A8A] text-sm uppercase">Sudah Diisi (Tetap Bisa Diedit)</h3>
@@ -2851,6 +3183,7 @@
           'manage-tasks': 'Kelola Data',
           matrix: 'Matrix Priority',
           timeline: 'Timeline Kategori',
+          'time-blocking': 'Jadwal & Blocking',
           notulensi: 'Notulensi (MoM)',
           shortcuts: 'Shortcut Link',
           'pomodoro-study': 'Pomodoro Belajar',
@@ -2876,6 +3209,7 @@
           case 'manage-tasks': container.innerHTML = renderManageTasksView(); break;
           case 'matrix': container.innerHTML = renderMatrixView(); break;
           case 'timeline': container.innerHTML = renderTimelineView(); break;
+          case 'time-blocking': container.innerHTML = renderTimeBlockingView(); break;
           case 'notulensi': container.innerHTML = renderNotulensiView(); break;
           case 'shortcuts': container.innerHTML = renderShortcutsView(); break;
           case 'pomodoro-study': container.innerHTML = renderPomodoroStudyView(); break;
@@ -2920,6 +3254,12 @@
       addNewTask,
       handleMatrixDragStart,
       handleMatrixDrop,
+      openTimeBlockModal,
+      saveTimeBlock,
+      deleteTimeBlock,
+      addFutureTimeBlockFromForm,
+      handleTimeBlockDragStart,
+      handleTimeBlockDrop,
       openNewMomForm,
       editMom,
       saveMom,
@@ -2938,6 +3278,7 @@
       viewPomodoroReport,
       deletePomodoroReport,
       setPomoStatsMode,
+      setHabitChecklistTarget,
       toggleTodayHighlight,
       setTodayHighlightPercent,
       saveTodayHabitLog,
